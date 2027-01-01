@@ -383,6 +383,17 @@ async fn exchange(
     said
 }
 
+// Four 16-byte arrays fit even when every byte takes three digits.
+const WATCH_BYTES: usize = 512;
+
+fn decode_request(body: &[u8]) -> Result<wire::Request, Error> {
+    let request = central_api::decode(body)?;
+    if matches!(request, wire::Request::RankedWatch(_)) && body.len() > WATCH_BYTES {
+        return Err(Error::Rejected);
+    }
+    Ok(request)
+}
+
 /// One native request from `from`: its bearer read first (a signed session is verified
 /// under its own budget and its address's share of it, unless Central issued or verified
 /// that token before, `limits.rs` and `verified.rs`), then its address's budget for the operation
@@ -395,7 +406,7 @@ async fn process(
     body: &[u8],
 ) -> Result<Vec<u8>, Error> {
     let presented = presented(&native.identity, headers, from.map(Place::from))?;
-    let request = central_api::decode(body)?;
+    let request = decode_request(body)?;
     // Nothing is spent for what the operator has not turned on (`web_play`),
     // nor for what the page's listener never serves.
     if !native.identity.serves(&request)
@@ -474,6 +485,22 @@ mod tests {
     use super::*;
     use axum::body::{Body, to_bytes};
     use tower::ServiceExt;
+
+    #[test]
+    fn ranked_watch_bounds_the_whole_body_including_whitespace() {
+        let ask = wire::Request::RankedWatch(ranked::WatchRequest {
+            match_id: [255; 16],
+            game: [255; 16],
+            player: ranked::SeatProof::from_bytes([255; 16]),
+            viewer: Some(ranked::SeatProof::from_bytes([255; 16])),
+        });
+        let mut bytes = central_api::encode(&ask).unwrap();
+        assert!(bytes.len() <= WATCH_BYTES);
+        bytes.resize(WATCH_BYTES, b' ');
+        assert!(decode_request(&bytes).is_ok());
+        bytes.push(b' ');
+        assert!(matches!(decode_request(&bytes), Err(Error::Rejected)));
+    }
 
     /// A native password sign-in hands the service its country only while
     /// the operator named a table; `ZZ` without the proxy's address; every

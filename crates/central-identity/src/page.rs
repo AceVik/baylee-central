@@ -204,6 +204,7 @@ pub fn page_operation(request: &Request) -> bool {
         | Request::TowerAward { .. }
         | Request::ChallengeHost { .. }
         | Request::RankedHost { .. }
+        | Request::RankedWatch(_)
         | Request::AdventHost { .. }
         | Request::LegacyInvalidate { .. }
         | Request::LegacyClose { .. }

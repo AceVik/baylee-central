@@ -1,9 +1,10 @@
 //! Public ladders, session-owned matchmaking and verified host operations.
 use super::{Client, Error, IdentityService, Response, Surface, Token};
 use central_api::{
-    ranked::{HostRequest, Id, Request, replica::SeatRequest},
+    ranked::{HostRequest, Id, Request, WatchRequest, replica::SeatRequest},
     wire,
 };
+use central_postgres::RankedHostCredential;
 
 /// The one operation behind [`IdentityService::with_table_decks`]. The
 /// browser listener serves no seat at all (`browser_operation`).
@@ -56,18 +57,40 @@ impl IdentityService {
             .await
     }
 
+    fn ranked_credential<'a>(
+        &'a self,
+        bearer: Option<&'a Token>,
+    ) -> Result<RankedHostCredential<'a>, Error> {
+        if self.bridge(bearer).is_ok() {
+            Ok(RankedHostCredential::Official(
+                self.official.first().ok_or(Error::Rejected)?,
+            ))
+        } else {
+            Ok(RankedHostCredential::Registered(
+                bearer.ok_or(Error::Rejected)?,
+            ))
+        }
+    }
+
+    pub(super) async fn ranked_watch(
+        &self,
+        request: &WatchRequest,
+        bearer: Option<&Token>,
+    ) -> Result<Response, Error> {
+        let credential = self.ranked_credential(bearer)?;
+        let _visit = self.ranked_visits.try_acquire().map_err(|_| Error::Busy)?;
+        self.store
+            .ranked_watch(credential, request)
+            .await
+            .map(Response::RankedWatch)
+    }
+
     pub(super) async fn ranked_host(
         &self,
         request: HostRequest,
         bearer: Option<&Token>,
     ) -> Result<Response, Error> {
-        let credential = if self.bridge(bearer).is_ok() {
-            central_postgres::RankedHostCredential::Official(
-                self.official.first().ok_or(Error::Rejected)?,
-            )
-        } else {
-            central_postgres::RankedHostCredential::Registered(bearer.ok_or(Error::Rejected)?)
-        };
+        let credential = self.ranked_credential(bearer)?;
         if let HostRequest::Replicate { request } = &request {
             request.validate()?;
         }

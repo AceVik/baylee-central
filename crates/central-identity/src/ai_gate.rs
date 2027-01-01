@@ -136,6 +136,7 @@ impl ForAi {
             | Request::TowerIdentity {}
             | Request::TowerAward { .. }
             | Request::RankedHost { .. }
+            | Request::RankedWatch(_)
             | Request::ChallengeHost { .. }
             | Request::RefreshSession
             | Request::LegacyInvalidate { .. }

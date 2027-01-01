@@ -45,6 +45,7 @@ The native client enters Standard, European Highlander or two-player Commander t
 | Give the own deck a title at the table and read both decks' titles and records | Only where the operator switched it on ([below](#a-deck-at-the-table)): a native session of either assigned seat of a live match, including an assigned AI runner. Each seat sets only its own title, once per match, and needs the current terms accepted for it. |
 | Enable a ranked host | A Central administrator using the existing fresh web administration session. Directory approval and ranked verification are separate stored decisions. |
 | Advertise capacity or claim, start, finish or void a game | A verified host using its registered host credential, a named token explicitly granted the ranked scope, or the official bridge. Operations on a match also require its assigned host and current verification epoch. |
+| Check [a friend's visit](#friends-at-a-ranked-duel) | The verified single host of the running game, with the home session of the player and, for admission, the visitor. |
 | Assign ranks and award points | Central, once for the engine-confirmed result of the assigned game. |
 | Create, change, switch or remove an AI player; issue or revoke an AI runner token | A Central administrator on the website (a fresh sign-in except to switch off, stop all and revoke), or the operator with `central-service --ai-players-stdin` ([AI players](../play/ai-players.md) §5). |
 | Offer an AI's decks, read its work, ask the carousel | A runner session of that AI account, minted by a runner token that lists it ([AI players](../play/ai-players.md) §2, §4). |
@@ -303,6 +304,46 @@ Nothing settles from an ended ticket. A match's consent check reads its tickets 
 
 The opponent appears only as its public account ID on a settled receipt. Settlement gives both players a rating row, and with it a public profile under that ID. This also holds for an opponent without a display name. The export never carries the opponent's commitment, deck, ratings or seat, and never its operator decisions. It also leaves out the receipt's `opponent_established` and `elo_gap` columns, which describe the opponent. Host aliases, journals, witnesses, seeds, clocks, start fingerprints, ranked tokens and credentials have no field in it. Neither has a version's inherited placement credit. The private deck version hash is replaced by the deck's public ID. An account that never played gets empty, complete datasets.
 
+### Friends at a ranked duel
+
+The host asks `POST /v1/native` with its ranked credential. The operation
+is `ranked_watch`. Its four fields sit beside `operation` in the same object
+(`wire::Request::RankedWatch` with `ranked::WatchRequest`).
+
+| Field | What the host sends |
+| --- | --- |
+| `match_id` | Central's assigned match UUID as 16 bytes |
+| `game` | The engine game UUID bound at start, also 16 bytes |
+| `player` | The player's home `SeatProof` at this gateway |
+| `viewer` | The friend's home `SeatProof` here, or an explicit `null` to check the player's offer alone |
+
+Central reads one PostgreSQL snapshot. The match must be playing on this
+host under its current verification, with a live lease and uninterrupted
+host offers. A replicated match stays closed to visits even while one host
+continues alone. The player's session must belong to one of the seats.
+Home proofs name a current admission from the installed client or the
+page, or a live browser play session. A ranked alias, a ranked admission
+and an administrator's session cannot take their place.
+
+With a viewer, Central also requires a live session outside both seats
+and an accepted friendship with the player. A block in either direction
+between the viewer and either seat rules out the visit, including a block
+with an AI account. A current suspension of a seat or the viewer rules
+it out too.
+
+The entire answer is `{"result":"ranked_watch","allowed":true}` or
+`{"result":"ranked_watch","allowed":false}` (`ranked::WatchResponse`).
+Only a yes with a viewer confirms a visit. It applies to that check alone.
+Central gives the same no for a wrong proof, a foreign, unknown or ended
+match and a refused visit. A malformed request or a caller without ranked
+authority gets the usual native refusal. Central records no visit or audit
+entry. The decision gives no seat, chat or replay rights.
+
+The body is limited to 512 bytes. Visits and recording lookups share
+16 of the 64 data requests a second for a known gateway credential,
+counted together across a registered owner's gateways. The service runs
+at most two visit checks at once so a host can still settle its games.
+
 ### Own finished matches in the gateway's replay list
 
 A gateway's record of a ranked game names no account, because a host knows a player only by an alias made for the match. So that players find their own ranked games in the replay list of the official gateway, that gateway asks Central (`HostRequest::Played { proof, before }`):
@@ -335,8 +376,8 @@ The day is the UTC day since 1 January 1970. The opponent has only
 nor Central's match ID is in the answer.
 
 As for `Played`, the newest 512 game IDs come first. When `more` is true,
-pass the last game as `before` for the next page. Both questions and
-`GatewayPlayers` share a quarter of the gateway's data requests. An
+pass the last game as `before` for the next page. Both questions,
+`GatewayPlayers` and `ranked_watch` share a quarter of the gateway's data requests. An
 older Central refuses the new question, which the SDK returns as
 `Ok(None)`. The gateway then omits these recordings.
 

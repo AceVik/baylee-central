@@ -303,7 +303,7 @@ pub fn browser_operation(request: &Request) -> bool {
         | Request::TowerIdentity {}
         | Request::TowerAward { .. }
         | Request::ChallengeHost { .. }
-        | Request::RankedHost { .. } | Request::AdventHost { .. }
+        | Request::RankedHost { .. } | Request::RankedWatch(_) | Request::AdventHost { .. }
         // a runner token is traded for a native session, on the native
         // listener alone (docs/play/ai-players.md §2)
         | Request::AiRunnerSession { .. }
@@ -545,6 +545,8 @@ pub struct IdentityService {
     /// ([`gateways::FIGURES_SECONDS`]); one value, whoever asks.
     accounts: Mutex<gateways::Counted<central_api::gateway::PublicPopulation>>,
     workers: Arc<Semaphore>,
+    /// Keep database connections free for settlement even during a burst of visits.
+    ranked_visits: Semaphore,
     terms: Option<central_api::terms::TermsDocument>,
     /// The legacy store, from the cutover until its deadline
     /// (`docs/accounts/native-login.md` §"Legacy login"); with it the bridge's own
@@ -636,6 +638,7 @@ impl IdentityService {
             chat_counts: Mutex::default(),
             accounts: Mutex::default(),
             workers: Arc::new(Semaphore::new(4)),
+            ranked_visits: Semaphore::new(2),
             terms: terms::central()?,
             legacy: None,
             push_key: None,

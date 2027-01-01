@@ -154,6 +154,20 @@ can read the grants and that the sweep removes expired rows.
 
 ## Ranked matches and public statistics
 
+**[A friend watching a Ranked duel](../gateways/ranked.md#friends-at-a-ranked-duel)**
+
+The single host can confirm that a home session holds a seat in its game.
+With a visitor it learns whether that visit is allowed now. One statement
+checks the host, assignment, live sessions, friendship and blocks with both
+seats. No answer names an account or explains a refusal. Central keeps no
+visit history. The host remains responsible for consent and for showing
+only the public view.
+
+*Check.* Compare the exact replies for stale proofs, a foreign or ended
+match and a blocked visit. Withdraw a friendship between checks, try both
+directions of each block with human and AI seats, and try a replica after
+the second host leaves. Exhaust the viewing budget and still settle a game.
+
 **[Continuing a Ranked match with one host](../gateways/ranked.md#when-one-host-stays-away)**
 
 Central alone decides who leads and who may certify by itself, under the match's lock and by its own record of pulses and votes. Only a host whose registered owner is neither player may, after both players approved it, two hosts agreed on the opening, and it voted for the last agreed position in the present generation; Central's own gateway has no owner and is neutral. An input that is not certified after 45 seconds stops the match, and the third stop that is one host's alone ends its part in it. A returning host decides nothing before an equal vote; a different one, also from before the loss, is a dispute and ends unrated, unless one of the two is Central's own gateway and the other a player's own: that one is out, on record with the host it contradicted, and the match goes on with Central's. New matches prefer Central's own gateway, then hosts that belong to neither player. No return moves the end of the pause. The host running alone is trusted with that stretch of play.

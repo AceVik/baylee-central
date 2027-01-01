@@ -159,6 +159,12 @@ fn services() -> Vec<Request> {
         Request::RankedHost {
             request: ranked::HostRequest::Ready { capacity: 1 },
         },
+        Request::RankedWatch(ranked::WatchRequest {
+            match_id: ID,
+            game: ID,
+            player: ranked::SeatProof::from_bytes(ID),
+            viewer: None,
+        }),
         Request::ChallengeHost {
             request: challenges::HostRequest::Status { attempt: ID },
         },
@@ -316,6 +322,10 @@ fn the_ranked_export_is_the_signed_in_account_s_on_both_listeners_without_the_te
 
 #[test]
 fn a_service_credential_s_operation_never_comes_from_a_cookie() {
+    for request in services() {
+        assert!(credential_operation(&request));
+        assert!(!page_operation(&request));
+    }
     for request in services().into_iter().chain(client_only()) {
         assert!(!browser_operation(&request), "{}", name(&request));
         assert!(!uses_session(&request), "{}", name(&request));

@@ -144,10 +144,9 @@ const BEARER_DATA: u32 = 64;
 const PLACE_CONTROL: u32 = SHARED_CONTROL / 2;
 const PLACE_DATA: u32 = SHARED_DATA / 2;
 const _: () = assert!(PLACE_CONTROL >= 2 * BEARER_CONTROL && PLACE_DATA >= 2 * BEARER_DATA);
-/// Of a bearer's data requests, those that read finished matches or names
-/// for a recording: people ask by opening a list, so a quarter, and
-/// the rest stays with the matches being played.
-const BEARER_HISTORIES: u32 = BEARER_DATA / 4;
+/// Visits and recording lookups together get a quarter of a gateway's
+/// data requests so the host can still run and settle its matches.
+const BEARER_VIEWING: u32 = BEARER_DATA / 4;
 const _: () = assert!(PLACE_CONTROL < SHARED_CONTROL && PLACE_DATA < SHARED_DATA);
 /// What gateways ask for the browsers signed in there (`web_play.rs`), a second: codes
 /// redeemed, play sessions renewed, and ends, among them the made-up ones a gateway sends
@@ -378,6 +377,7 @@ fn tells(request: &Request) -> Tells {
         | Request::TowerAwardExport { .. }
         | Request::ChallengeHost { .. }
         | Request::RankedHost { .. }
+        | Request::RankedWatch(_)
         | Request::AdventHost { .. }
         | Request::SessionStatus
         | Request::RenewSession
@@ -668,8 +668,8 @@ pub(super) struct Limits {
     pairing: Window,
     /// What each unit drew of its own budget in the current second.
     peers: BTreeMap<(Unit, bool), Window>,
-    /// What each unit drew of [`BEARER_HISTORIES`] in the current second.
-    histories: BTreeMap<Unit, Window>,
+    /// What each unit drew of [`BEARER_VIEWING`] in the current second.
+    viewing: BTreeMap<Unit, Window>,
     /// What each place's bearers drew together of `control` (`true`) and
     /// of `data` in the current second ([`PLACE_CONTROL`], [`PLACE_DATA`]).
     sharing: BTreeMap<(Place, bool), Window>,
@@ -790,7 +790,7 @@ impl Limits {
         };
         self.peers.retain(|_, window| window.live(now));
         self.sharing.retain(|_, window| window.live(now));
-        self.histories.retain(|_, window| window.live(now));
+        self.viewing.retain(|_, window| window.live(now));
         // A gateway's bearer is counted with every other credential and
         // token of its owner's gateways ([`Unit`]).
         let key = (unit, control);
@@ -822,18 +822,19 @@ impl Limits {
         if !room {
             return Err(Error::Busy);
         }
-        let history = matches!(
+        let viewing = matches!(
             request,
             Request::RankedHost {
                 request: central_api::ranked::HostRequest::Played { .. }
                     | central_api::ranked::HostRequest::PublicPlayed { .. }
             } | Request::GatewayPlayers { .. }
+                | Request::RankedWatch(_)
         );
-        if history
+        if viewing
             && self
-                .histories
+                .viewing
                 .get(&unit)
-                .is_some_and(|window| !window.fits(now, BEARER_HISTORIES))
+                .is_some_and(|window| !window.fits(now, BEARER_VIEWING))
         {
             return Err(Error::Busy);
         }
@@ -845,11 +846,11 @@ impl Limits {
         if let Some(spot) = spot {
             self.sharing.entry(spot).or_default().charge(now, share)?;
         }
-        if history {
-            self.histories
+        if viewing {
+            self.viewing
                 .entry(unit)
                 .or_default()
-                .charge(now, BEARER_HISTORIES)?;
+                .charge(now, BEARER_VIEWING)?;
         }
         self.peers.entry(key).or_default().charge(now, own)
     }
@@ -1843,20 +1844,62 @@ mod tests {
         let names = Request::GatewayPlayers {
             accounts: vec![[1; 16]],
         };
-        assert_eq!(ask(&list, now), BEARER_HISTORIES as usize);
+        assert_eq!(ask(&list, now), BEARER_VIEWING as usize);
         assert_eq!(ask(&public, now), 0);
         assert_eq!(ask(&names, now), 0);
-        assert_eq!(
-            ask(&running, now),
-            (BEARER_DATA - BEARER_HISTORIES) as usize
-        );
+        assert_eq!(ask(&running, now), (BEARER_DATA - BEARER_VIEWING) as usize);
         let later = now + Duration::from_secs(1);
-        assert_eq!(ask(&names, later), BEARER_HISTORIES as usize);
+        assert_eq!(ask(&names, later), BEARER_VIEWING as usize);
         assert_eq!(ask(&list, later), 0);
         let next = later + Duration::from_secs(1);
-        assert_eq!(ask(&public, next), BEARER_HISTORIES as usize);
+        assert_eq!(ask(&public, next), BEARER_VIEWING as usize);
         assert_eq!(ask(&list, next), 0);
         assert_eq!(ask(&names, next), 0);
+    }
+
+    #[test]
+    fn ranked_visits_share_the_recording_budget_and_leave_room_to_settle() {
+        use central_api::ranked::{HostRequest, Outcome, SeatProof, WatchRequest};
+        let now = Instant::now();
+        let mut limits = Limits::default();
+        let watch = |viewer| {
+            Request::RankedWatch(WatchRequest {
+                match_id: [1; 16],
+                game: [2; 16],
+                player: SeatProof::from_bytes([3; 16]),
+                viewer,
+            })
+        };
+        let offer = watch(None);
+        let visit = watch(Some(SeatProof::from_bytes([4; 16])));
+        let first = Token::generate().unwrap();
+        let second = Token::generate().unwrap();
+        for token in [&first, &second] {
+            answer_of(&mut limits, &offer, token, None, Some([5; 16]));
+        }
+        let mut ask = |request, token, count| {
+            drawn_by(&mut limits, request, token, Some(place(1)), count, now)
+        };
+        assert_eq!(ask(&offer, &first, 1), (1, None));
+        assert_eq!(
+            ask(&visit, &second, BEARER_VIEWING),
+            (BEARER_VIEWING - 1, Some(Error::Busy))
+        );
+        let names = Request::GatewayPlayers {
+            accounts: vec![[1; 16]],
+        };
+        assert_eq!(ask(&names, &first, 1), (0, Some(Error::Busy)));
+        let finish = Request::RankedHost {
+            request: HostRequest::Finish {
+                match_id: [1; 16],
+                game: [2; 16],
+                outcome: Outcome::Draw,
+            },
+        };
+        assert_eq!(
+            ask(&finish, &first, BEARER_DATA),
+            (BEARER_DATA - BEARER_VIEWING, Some(Error::Busy))
+        );
     }
 
     /// A household: six signed-in clients behind one address, each asking

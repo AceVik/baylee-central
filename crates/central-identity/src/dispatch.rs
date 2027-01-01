@@ -277,6 +277,7 @@ impl IdentityService {
             Request::AdventHost { request } => self.advent_host(request, bearer).await,
             Request::Ranked { request } => self.ranked(request, bearer, surface).await,
             Request::RankedHost { request } => self.ranked_host(request, bearer).await,
+            Request::RankedWatch(request) => self.ranked_watch(&request, bearer).await,
             Request::ChallengeHost { request } => self.challenge_host(request, bearer).await,
             Request::Notifications { request } => self.notifications(request, bearer).await,
             Request::ChatMedia { request } if surface == Surface::Native => {
