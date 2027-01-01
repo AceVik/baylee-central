@@ -22,6 +22,8 @@ const ENTRY: &str = concat!(
     "install -o postgres -g postgres -m 600 /etc/central-tls/server.key /var/run/postgresql/server.key",
     " && exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/etc/central-tls/server.crt",
     " -c ssl_key_file=/var/run/postgresql/server.key",
+    // The log lies in the same 256 MiB of memory as the data; by default it grew to 160.
+    " -c min_wal_size=32MB -c max_wal_size=64MB",
 );
 
 pub(super) fn docker() -> Command {
@@ -55,8 +57,10 @@ impl Fixture {
             docker()
                 .args(["create", "--name", &self.name, "--label", &label])
                 .args([
+                    // The data directory counts too, and two suites run at once: at 512m
+                    // the server reached the limit and the kernel killed its processes.
                     "--memory",
-                    "512m",
+                    "768m",
                     "--cpus",
                     "2",
                     "--pids-limit",

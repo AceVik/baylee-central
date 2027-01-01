@@ -216,23 +216,25 @@ impl Http {
         stream
             .set_write_timeout(Some(Duration::from_secs(3)))
             .unwrap();
-        write!(stream, "POST /v1/native HTTP/1.1\r\nHost: {}\r\n{PROTOCOL_HEADER}: {PROTOCOL_VERSION}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n", self.address, bytes.len()).unwrap();
+        let mut request = Vec::new(); // sent in one piece, see `raw_at`
+        write!(request, "POST /v1/native HTTP/1.1\r\nHost: {}\r\n{PROTOCOL_HEADER}: {PROTOCOL_VERSION}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n", self.address, bytes.len()).unwrap();
         if let Some(token) = bearer {
-            write!(stream, "Authorization: {}\r\n", token.header().as_str()).unwrap();
+            write!(request, "Authorization: {}\r\n", token.header().as_str()).unwrap();
         }
         if mat_framing {
             write!(
-                stream,
+                request,
                 "{}: 1\r\n",
                 central_api::advent::framing::CAPABILITY_HEADER
             )
             .unwrap();
         }
         if let Some(hop) = hop {
-            write!(stream, "X-Forwarded-For: {hop}\r\n").unwrap();
+            write!(request, "X-Forwarded-For: {hop}\r\n").unwrap();
         }
-        stream.write_all(b"\r\n").unwrap();
-        stream.write_all(bytes).unwrap();
+        request.extend_from_slice(b"\r\n");
+        request.extend_from_slice(bytes);
+        stream.write_all(&request).unwrap();
         let mut response = Vec::new();
         stream
             .take((central_api::MAX_WIRE_BYTES + 4096) as u64)
@@ -314,12 +316,16 @@ impl Http {
         stream
             .set_read_timeout(Some(Duration::from_secs(10)))
             .unwrap();
-        write!(stream, "{start} HTTP/1.1\r\nHost: {host}\r\n").unwrap();
+        // In one piece: a listener that refuses on the headers closes, and a body that
+        // came after that would be answered with a reset in place of the response.
+        let mut request = Vec::new();
+        write!(request, "{start} HTTP/1.1\r\nHost: {host}\r\n").unwrap();
         for (name, value) in headers {
-            write!(stream, "{name}: {value}\r\n").unwrap();
+            write!(request, "{name}: {value}\r\n").unwrap();
         }
-        write!(stream, "Content-Length: {}\r\n\r\n", body.len()).unwrap();
-        stream.write_all(body).unwrap();
+        write!(request, "Content-Length: {}\r\n\r\n", body.len()).unwrap();
+        request.extend_from_slice(body);
+        stream.write_all(&request).unwrap();
         let mut response = Vec::new();
         stream.read_to_end(&mut response).unwrap();
         let split = response.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
