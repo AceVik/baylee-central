@@ -49,6 +49,8 @@ impl Hosts {
                 "machine" => &mut machine,
                 "build_dir" => &mut baylee,
                 "central_build_dir" => &mut central,
+                // Baylee's own tool reads these from the same file.
+                "client_key" | "client_target" => continue,
                 _ => {
                     return Err(Fail::new(format!(
                         "unknown staging.toml setting on line {}",
@@ -105,6 +107,8 @@ mod tests {
         let hosts = Hosts::parse(&custom).unwrap();
         assert_eq!(hosts.dir, "/srv/central");
         assert_eq!(hosts.key, "/srv/baylee/keys/staging.key");
+        let shared = format!("{BOTH}client_key=\"AZVh\"\nclient_target=\"client-target\"");
+        assert!(Hosts::parse(&shared).is_ok());
         for bad in [
             "central_build_dir=\"/srv/..\"",
             "machine=\"a@b\"",
