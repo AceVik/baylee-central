@@ -136,6 +136,7 @@ pub fn page_operation(request: &Request) -> bool {
         // Administration.
         Request::Admin { .. }
         | Request::ChatMedia { .. }
+        | Request::Call { .. }
         | Request::AdminClient { .. }
         | Request::GatewayActToken { .. }
         | Request::GatewayOrderToken { .. }

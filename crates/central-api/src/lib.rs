@@ -10,6 +10,7 @@ pub mod ai_runner;
 pub mod assistant;
 pub mod awards;
 pub mod book;
+pub mod call;
 pub mod challenges;
 pub mod chat;
 pub mod chat_media;

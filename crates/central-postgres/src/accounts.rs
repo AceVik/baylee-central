@@ -65,7 +65,7 @@ mod reset;
 mod sessions;
 mod social;
 mod streams;
-pub use social::CHAT_SENDER_SHARE;
+pub use social::{CHAT_SENDER_SHARE, CallSignal};
 pub mod telegram;
 mod terms;
 mod tokens;

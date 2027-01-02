@@ -121,6 +121,7 @@ const CHECK_FAILURES: u32 = 2;
 const READY: &str = r#"{"event":"ready","tables":true}"#;
 const CHAT: &str = r#"{"event":"chat"}"#;
 const SOCIAL: &str = r#"{"event":"social"}"#;
+const CALL: &str = r#"{"event":"call"}"#;
 const REVOKED: &str = r#"{"event":"revoked"}"#;
 
 /// RFC 6455 § 1.3.
@@ -1063,6 +1064,10 @@ impl<A: Account, R: AsyncRead + Unpin, W: AsyncWrite + Unpin> Socket<A, R, W> {
                 self.write(&frame::text(&text).unwrap_or_default()).await?;
             }
         } else {
+            // The website has no calls and is not told of them.
+            if bits & news::CALL != 0 {
+                self.write(&frame::text(CALL).unwrap_or_default()).await?;
+            }
             if bits & news::SOCIAL != 0 {
                 self.write(&frame::text(SOCIAL).unwrap_or_default()).await?;
             }

@@ -285,6 +285,7 @@ impl IdentityService {
                     .await
             }
             Request::ChatMedia { .. } => Err(Error::Rejected),
+            Request::Call { request } => self.call_request(request, bearer, surface).await,
             Request::Social { request } => self.social(request, bearer, surface).await,
             request @ (Request::Presence
             | Request::SetPresence { .. }

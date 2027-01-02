@@ -25,7 +25,7 @@ const _: () = assert!(MAX_DELIVERIES == 5_000);
 /// held to it: its outbox bounds them.
 pub const CHAT_SENDER_SHARE: i64 = INBOX / 2;
 
-struct Parsed {
+pub(super) struct Parsed {
     header: Header,
     hdr: Vec<u8>,
     n: [u8; 24],
@@ -36,7 +36,11 @@ struct Parsed {
 }
 
 impl Parsed {
-    fn read(conv: &str, sealed: &Sealed) -> Result<Self, Error> {
+    pub(super) const fn header(&self) -> &Header {
+        &self.header
+    }
+
+    pub(super) fn read(conv: &str, sealed: &Sealed, kind: &str) -> Result<Self, Error> {
         if conv.len() > 100
             || sealed.hdr.len() > 684
             || sealed.ct.len() > MAX_CIPHERTEXT.div_ceil(3) * 4
@@ -54,7 +58,7 @@ impl Parsed {
             || correlation.as_bytes()[8] & 0xc0 != 0x80
             || correlation.to_string() != header.id
             || header.v != 1
-            || header.kind != "text"
+            || header.kind != kind
             || header.conv != conv
         {
             return Err(Error::Rejected);
@@ -85,7 +89,7 @@ impl Parsed {
     }
 }
 
-fn partner(conv: &str, own: &str) -> Result<u32, Error> {
+pub(super) fn partner(conv: &str, own: &str) -> Result<u32, Error> {
     let fields: Vec<&str> = conv.split(':').collect();
     let ["dm", a, b] = fields.as_slice() else {
         return Err(Error::Rejected);
@@ -117,7 +121,7 @@ pub(super) async fn send(
     conv: &str,
     sealed: &Sealed,
 ) -> Result<Sent, Error> {
-    let parsed = Parsed::read(conv, sealed)?;
+    let parsed = Parsed::read(conv, sealed, "text")?;
     let own = account_tag(db, me).await?;
     if parsed.header.from != own {
         return Err(Error::Rejected);
@@ -138,16 +142,7 @@ pub(super) async fn send(
     if let Some((peer, _)) = addressed {
         authorize(db, me, peer).await?;
     }
-    let key = db.query_one_raw(statement("SELECT d.ik, a.tag FROM central_identity.chat_devices d JOIN central_identity.accounts a ON a.id = d.account_id WHERE d.account_id = $1 AND d.fingerprint = $2 AND d.vault_epoch = a.vault_epoch",
-        vec![me.into(), parsed.header.dev.clone().into()],
-    )).await.map_err(unavailable)?.ok_or(Error::Rejected)?;
-    let tag: i32 = key.try_get("", "tag").map_err(unavailable)?;
-    if format!("{tag:04x}") != own {
-        return Err(Error::Rejected);
-    }
-    let ik: Vec<u8> = key.try_get("", "ik").map_err(unavailable)?;
-    central_crypto::chat::verify_message(&ik.try_into().map_err(unavailable)?, &parsed.envelope())
-        .map_err(rejected)?;
+    proven(db, me, &own, &parsed).await?;
     let payload = central_api::encode(sealed)?;
     if payload.len() > 65_536 {
         return Err(Error::Rejected);
@@ -165,7 +160,31 @@ pub(super) async fn send(
     Ok((sent, reached))
 }
 
-async fn authorize(db: &impl ConnectionTrait, me: Uuid, other: Uuid) -> Result<(), Error> {
+/// The signature is that of a current device of the account.
+pub(super) async fn proven(
+    db: &impl ConnectionTrait,
+    me: Uuid,
+    own: &str,
+    parsed: &Parsed,
+) -> Result<(), Error> {
+    let key = db.query_one_raw(statement("SELECT d.ik, a.tag FROM central_identity.chat_devices d JOIN central_identity.accounts a ON a.id = d.account_id WHERE d.account_id = $1 AND d.fingerprint = $2 AND d.vault_epoch = a.vault_epoch",
+        vec![me.into(), parsed.header.dev.clone().into()],
+    )).await.map_err(unavailable)?.ok_or(Error::Rejected)?;
+    let tag: i32 = key.try_get("", "tag").map_err(unavailable)?;
+    if format!("{tag:04x}") != own {
+        return Err(Error::Rejected);
+    }
+    let ik: Vec<u8> = key.try_get("", "ik").map_err(unavailable)?;
+    central_crypto::chat::verify_message(&ik.try_into().map_err(unavailable)?, &parsed.envelope())
+        .map_err(rejected)?;
+    Ok(())
+}
+
+pub(super) async fn authorize(
+    db: &impl ConnectionTrait,
+    me: Uuid,
+    other: Uuid,
+) -> Result<(), Error> {
     let allowed = db.query_one_raw(statement(
         "SELECT 1 FROM central_identity.social_contacts c WHERE c.low = LEAST($1, $2) AND c.high = GREATEST($1, $2) AND c.accepted
          AND NOT EXISTS (SELECT 1 FROM central_identity.social_blocks b WHERE

@@ -41,6 +41,7 @@ no more):
 | `{"event":"presence","online":["002a",…],"states":"o…","me":"online"}` | right after `ready`, and whenever it changes, at most once a second: the tags (lower-case hex, at least four digits, as the client writes them) of the account's friends that are shown online, in order; a letter of `states` for each (§"Status"); the account's own choice |
 | `{"event":"social"}` | the account's contacts, requests, blocks, groups, invitations or own devices changed |
 | `{"event":"chat"}` | a delivery reached one of the account's devices (its own sends included) |
+| `{"event":"call"}` | a signal of a call waits for one of the account's devices ([Calls](../accounts/calls.md)); native sockets only |
 | `{"event":"revoked"}` | the socket's session ended; a close (1008) follows. The client signs out on it |
 
 `social` and `chat` are hints: several changes may come as one frame, and a

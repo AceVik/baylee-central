@@ -75,6 +75,7 @@ impl ForAi {
             | Request::Challenges { .. }
             | Request::Notifications { .. }
             | Request::ChatMedia { .. }
+            | Request::Call { .. }
             | Request::Social { .. }
             | Request::RegisterGateway { .. }
             | Request::SetGatewayAdmins { .. }

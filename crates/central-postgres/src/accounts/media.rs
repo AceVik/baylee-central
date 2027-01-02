@@ -38,9 +38,18 @@ async fn actor(tx: &DatabaseTransaction, token: &Token, sending: bool) -> Result
         .map_err(unavailable)?
         .ok_or(Error::Busy)?;
     }
-    if social::caller(tx, session, true).await? != me {
+    if standing(tx, token).await? != me {
         return Err(Error::Rejected);
     }
+    if sending && !may_send(tx, me).await? {
+        return Err(Error::Rejected);
+    }
+    Ok(me)
+}
+
+/// The account of a session that stands: a person's, and not suspended.
+pub(super) async fn standing(tx: &DatabaseTransaction, token: &Token) -> Result<Uuid, Error> {
+    let me = social::caller(tx, Session::Native(token), true).await?;
     let sql =
         "SELECT 1 WHERE NOT EXISTS (SELECT FROM central_identity.ai_players WHERE account_id=$1)
            AND NOT EXISTS (SELECT FROM central_identity.suspensions WHERE account_id=$1
@@ -49,9 +58,6 @@ async fn actor(tx: &DatabaseTransaction, token: &Token, sending: bool) -> Result
         .await
         .map_err(unavailable)?
         .ok_or(Error::Rejected)?;
-    if sending && !may_send(tx, me).await? {
-        return Err(Error::Rejected);
-    }
     Ok(me)
 }
 
