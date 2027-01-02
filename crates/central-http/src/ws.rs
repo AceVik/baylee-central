@@ -17,7 +17,7 @@
 //! (`ranked_socket.rs`) is admitted by the same budgets; once its ticket
 //! proves it is an AI runner's, it leaves its address for the runners' own
 //! budget (`runners.rs`).
-mod frame;
+pub(crate) mod frame;
 mod runners;
 
 pub(crate) use runners::{RUNNER_RELAYS, Replaced, RunnerSeat};
@@ -54,6 +54,7 @@ use tokio::{
 
 /// The first line of a connection that may become a push socket, exactly.
 pub(crate) const REQUEST_LINE: &[u8] = b"GET /v1/ws HTTP/1.1\r\n";
+const CALL_LINE: &[u8] = b"GET /v1/call/relay HTTP/1.1\r\n";
 const GAME_LINE: &[u8] = b"GET /v1/ranked/socket HTTP/1.1\r\n";
 /// The page's two (`page.rs`).
 const PAGE_LINE: &[u8] = b"GET /v1/page/ws HTTP/1.1\r\n";
@@ -259,8 +260,9 @@ pub(crate) struct Sockets {
 
 impl Sockets {
     pub(crate) fn new() -> Self {
-        // The socket session check and the optional chat file sweep.
-        let (jobs, receiver) = mpsc::channel(SOCKETS + 2);
+        // The socket session check, and the optional chat file sweep and
+        // call relay.
+        let (jobs, receiver) = mpsc::channel(SOCKETS + 3);
         let (stop, stopped) = watch::channel(false);
         Self {
             upgrades: Upgrades(Arc::new(Shared {
@@ -281,6 +283,23 @@ impl Sockets {
         let stop = self.upgrades.0.stop.clone();
         let job = check(identity, CHECK_EVERY, CHECK_TIME, stop);
         let _ = self.upgrades.0.jobs.try_send(Box::pin(job));
+    }
+
+    /// Only the native listener receives for the call relay, and lets its
+    /// silent sides go.
+    pub(crate) fn tidy(&self, relay: Arc<central_identity::CallRelay>) {
+        let mut end = self.upgrades.0.stop.clone();
+        let tidy = async move {
+            let mut ticks = tokio::time::interval(Duration::from_secs(1));
+            ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                tokio::select! {
+                    _ = end.changed() => break,
+                    _ = ticks.tick() => relay.tidy(std::time::Instant::now()),
+                }
+            }
+        };
+        let _ = self.upgrades.0.jobs.try_send(Box::pin(tidy));
     }
 
     /// Only the native listener schedules file maintenance.
@@ -365,8 +384,9 @@ impl Upgrades {
 /// without taking it from the connection. Anything else, a line that is
 /// slow to come included, is an ordinary connection.
 pub(crate) async fn asks(stream: &TcpStream) -> bool {
-    const LINES: [&[u8]; 5] = [
+    const LINES: [&[u8]; 6] = [
         REQUEST_LINE,
+        CALL_LINE,
         GAME_LINE,
         BROWSER_LINE,
         PAGE_LINE,

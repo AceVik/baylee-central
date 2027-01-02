@@ -62,6 +62,10 @@ const _: () = assert!(MAC + MAC_BYTES == CONTROL);
 /// The length of an echo.
 pub const ECHO_BYTES: usize = 8;
 
+/// The path of the relay's WebSocket. It opens without a credential; its
+/// first message must be a hello.
+pub const SOCKET: &str = "/v1/call/relay";
+
 /// A side's place at the relay, for one call and for nobody else.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -96,6 +100,14 @@ impl Key {
     fn sign(&self, frame: &mut [u8; CONTROL]) {
         let mac = self.0.clone().chain_update(&frame[..MAC]).finalize();
         frame[MAC..].copy_from_slice(&mac.into_bytes()[..MAC_BYTES]);
+    }
+
+    /// What the relay, which alone has this key, wants to hear from whoever
+    /// `words` name.
+    #[must_use]
+    pub fn echo(&self, words: &[u8]) -> [u8; ECHO_BYTES] {
+        let mac = self.0.clone().chain_update(words).finalize().into_bytes();
+        std::array::from_fn(|place| mac[place])
     }
 
     /// Whether `frame` was signed with this key, in constant time.

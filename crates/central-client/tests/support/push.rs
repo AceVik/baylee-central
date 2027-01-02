@@ -29,6 +29,7 @@ use std::{
 use tokio::runtime::Runtime;
 
 mod calls;
+mod relay;
 
 /// RFC 6455 § 1.3's example key, and the accept value it must come back with.
 const KEY: &str = "dGhlIHNhbXBsZSBub25jZQ==";
@@ -514,6 +515,7 @@ pub(crate) fn run(
     let cookie = addressing(http, &home, [a, b, c]);
     status(http, &home, &cookie, [a, b, c]);
     calls::run(http, &home, &cookie, [a, b, c]);
+    relay::run(http, &home, &cookie, [a, b, c]);
     tables(http, [a, b, c]);
     revocation(http, &home, runtime, operator, [a, b, c], &cookie);
 }

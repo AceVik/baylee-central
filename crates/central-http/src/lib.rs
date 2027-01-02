@@ -9,6 +9,7 @@ mod advent;
 mod badges;
 mod boundary;
 mod browser;
+mod call_relay;
 mod countries;
 mod in_flight;
 mod mcp;

@@ -60,6 +60,10 @@ pub use assistant::{
 };
 pub use diagnostics::ServiceEvent;
 mod calls;
+pub use calls::{
+    CALL_KEPT, CALL_LATE, CALL_RATE, CALL_ROOMS, CALL_WAITING, CallAsked, CallRelay,
+    CallRelaySetting, Outbox, Outgoing, Turn, Way,
+};
 mod challenge;
 mod challenges;
 mod chat_counts;
