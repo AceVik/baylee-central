@@ -268,11 +268,8 @@ pub async fn part(report: [u8; 16], part: &str, max: usize) -> Result<PartBytes,
         .map_err(|too| if too { PartFailure::Shape } else { lost })?;
     // gzip's magic, which Central checked at intake
     if part == "evidence" {
-        if gzip.is_empty()
-            || (mime == "image/png"
-                && (gzip.get(..8) != Some(b"\x89PNG\r\n\x1a\n")
-                    || gzip.get(16..24) != Some(&[0, 0, 1, 0, 0, 0, 1, 0])))
-        {
+        // The caller checks a picture's own head.
+        if gzip.is_empty() {
             return Err(PartFailure::Shape);
         }
     } else if gzip.len() < 18 || gzip[0] != 0x1f || gzip[1] != 0x8b {

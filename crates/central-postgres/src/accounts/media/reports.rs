@@ -7,7 +7,7 @@ use super::{
 use crate::accounts::reports::{GATEWAY_STORED, REPORT_BYTES, level};
 use central_api::{
     admin::AdminAnswer,
-    chat_media::{Answer, Request},
+    chat_media::{Answer, MAX_SHOWN, Request},
     picture::valid_note,
     reports::MAX_CLIENT_RECORD_GZIP,
 };
@@ -17,6 +17,16 @@ use subtle::ConstantTimeEq;
 const ACCOUNT_BYTES: u64 = GATEWAY_STORED / 8;
 /// An account's sum says how much room it took, not which copies.
 const STEP: u64 = 1024 * 1024;
+
+/// What the copy of a file may take: a recording is kept as it comes, a
+/// picture or a video's sheet of pictures as Central's own PNG.
+const fn reserved(what: Kind, bytes: u32) -> u32 {
+    if matches!(what, Kind::Voice) || bytes > MAX_SHOWN {
+        bytes
+    } else {
+        MAX_SHOWN
+    }
+}
 
 // The account lock covers both rolling counts and the daily byte totals.
 // Neither has a report or file ID. A separate fingerprint is unique to
@@ -133,7 +143,7 @@ impl AccountStore {
         let source = self_source(&tx).await?;
         let reserved = evidence
             .as_ref()
-            .map_or(0, |e| u64::from(e.bytes.max(327_680)));
+            .map_or(0, |e| u64::from(reserved(what, e.bytes)));
         let room = (REPORT_BYTES + reserved).next_multiple_of(STEP);
         charge(&tx, me, id, &secret, room).await?;
         level::reserve(
@@ -227,7 +237,7 @@ impl AccountStore {
         let sql = "UPDATE central_identity.media_reports m SET evidence=$3,submitter=NULL
              FROM central_identity.reports r WHERE r.id=m.report_id AND r.id=$1 AND m.submitter=$2
              AND m.evidence IS NULL AND r.deleted_at IS NULL AND r.created_at>clock_timestamp()-interval '1 hour'
-             AND CASE WHEN m.kind=1 THEN octet_length($3::bytea)<=327680 ELSE octet_length($3::bytea)=m.bytes END
+             AND CASE WHEN m.kind=2 THEN octet_length($3::bytea)=m.bytes ELSE octet_length($3::bytea)<=2097152 END
              RETURNING m.report_id";
         tx.query_one_raw(statement(
             sql,

@@ -1,8 +1,13 @@
 //! Only a separately announced report part can reach the picture worker.
 use super::{Error, IdentityService, Presented, Token};
 use central_api::chat_media::Kind;
-use central_picture::Format;
+use central_picture::{Format, MAX_WHOLE, WHOLE_SIDE};
 use sha2::{Digest, Sha256};
+
+const _: () = assert!(
+    MAX_WHOLE == central_api::chat_media::MAX_SHOWN as usize
+        && WHOLE_SIDE == central_api::chat_media::SHOWN_SIDE
+);
 
 /// One announced, session-bound part. The listener holds the upload slot.
 pub struct Evidence {
@@ -50,16 +55,15 @@ impl IdentityService {
         if <[u8; 32]>::from(Sha256::digest(&bytes)) != part.digest {
             return Err(Error::Rejected);
         }
-        let data = if part.kind == Kind::Picture {
+        // A video is announced with a sheet of its pictures.
+        let data = if matches!(part.kind, Kind::Picture | Kind::Video) {
             let Some(format @ (Format::Png | Format::Jpeg | Format::Webp)) = Format::sniff(&bytes)
             else {
                 return Err(Error::Rejected);
             };
-            self.convert_admitted(part.account, format, bytes)
+            self.whole_picture(part.account, format, bytes)
                 .await
                 .map_err(|_| Error::Rejected)?
-                .1
-                .png
         } else {
             bytes
         };

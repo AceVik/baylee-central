@@ -376,8 +376,9 @@ has its own intake for a signed-in recipient. It uses the feedback desk's
 direct channel, the source Central, a fresh reporter reference per filing
 and the existing triage, trash and purge flow. All such reports share one
 source budget of 120 filings per rolling hour and 2 GiB within the
-combined 16 GiB. Reserve the declared copy size or the maximum 320 KiB
-PNG size, whichever is greater, until the part arrives or the hour ends.
+combined 16 GiB. Reserve the declared size of a recording until the part
+arrives or the hour ends. For a picture or a video reserve 2 MiB, the
+most its kept PNG may have, or the declared size if that is greater.
 The report alone costs 64 KiB. Count the stored copy at its actual size.
 
 The account has a separate limit of five filings per rolling hour and
@@ -388,14 +389,16 @@ an announced copy arrived. No report reference is kept in these counts.
 A fingerprint per original prevents a repeat filing by the same account
 and goes away with the original.
 
-On the website, open the report and choose to show the picture or save
-the recording or video. Only the website administrator's session can
-read the copy. Each successful read records `report.media_opened` with the
-administrator in the same transaction. The binary POST uses the same checks as other report parts
-with the part name `evidence`. Pictures pass through the profile picture
-worker and count towards its conversion budget. Its centred 256-pixel
-square can leave out the edges. Voice and
-video are untrusted binary attachments. The reporter supplied this copy.
+On the website, open the report and choose to show the picture or the
+video's stills, or to save the recording. Only the website administrator's
+session can read the copy. Each successful read records
+`report.media_opened` with the administrator in the same transaction. The
+binary POST uses the same checks as other report parts with the part name
+`evidence`. Pictures, and the sheet of stills that
+stands for a video, pass through the profile picture worker and count
+towards its conversion budget. They keep their edges and shape, at most
+2,048 pixels a side and 2 MiB. A recording is an untrusted binary
+attachment. The reporter supplied this copy.
 Check the circumstances before deciding on the original. Confirming
 withdrawal requires a recent password sign-in and records the action.
 

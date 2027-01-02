@@ -9,6 +9,11 @@ pub const UPLOAD: &str = "/v1/chat-media/upload";
 pub const DOWNLOAD: &str = "/v1/chat-media/download";
 /// Media type of sealed files and download requests.
 pub const BINARY: &str = "application/octet-stream";
+/// What is kept of a report's picture, or of the sheet of pictures that
+/// stands for a video: a PNG of at most this many bytes.
+pub const MAX_SHOWN: u32 = 2 << 20;
+/// Its longest side in pixels.
+pub const SHOWN_SIDE: u32 = 2_048;
 /// Media type of a voluntary evidence upload, prefixed with its report ID.
 pub const EVIDENCE: &str = "application/vnd.baylee.report-evidence";
 /// Largest owner page.
@@ -95,7 +100,8 @@ impl Default for Limits {
             // A picture of 4096 pixels a side, or a minute of a moving one.
             picture_bytes: 8 * MIB,
             voice_bytes: 2 * MIB,
-            video_bytes: 16 * MIB,
+            // A minute at 4K, as the client codes it.
+            video_bytes: 64 * MIB,
             hourly: 60,
             account_bytes: 512 << 20,
             store_bytes: 20 << 30,

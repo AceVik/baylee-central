@@ -21,7 +21,7 @@ SELECT w.gateway_id,
 FROM (SELECT r.gateway_id, r.gateway_label, r.filed_by, 65536::bigint
           + CASE WHEN m.evidence IS NOT NULL THEN octet_length(m.evidence)
                  WHEN m.submitter IS NOT NULL AND r.created_at > clock_timestamp()-interval '1 hour'
-                 THEN greatest(m.bytes,327680) ELSE 0 END
+                 THEN CASE WHEN m.kind=2 THEN m.bytes ELSE greatest(m.bytes,2097152) END ELSE 0 END
           + CASE WHEN COALESCE(p.client, false)
                    OR r.created_at > pg_catalog.clock_timestamp() - interval '3600 seconds'
                  THEN COALESCE(r.client_bytes, 0) ELSE 0 END

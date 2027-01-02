@@ -312,12 +312,38 @@ impl IdentityService {
         })
     }
 
-    pub(super) async fn convert_admitted(
+    async fn convert_admitted(
         &self,
         account: [u8; 16],
         format: Format,
         bytes: Vec<u8>,
     ) -> Result<(PictureKey, Converted), UploadRefusal> {
+        let converted = self
+            .worked(account, move |worker| worker.convert(format, &bytes))
+            .await?;
+        kept_still(&converted.motion);
+        let mut key: PictureKey = [0; 16];
+        getrandom::fill(&mut key).map_err(|_| UploadRefusal::Account(Error::Unavailable))?;
+        Ok((key, converted))
+    }
+
+    /// All of a picture, for somebody who judges a report.
+    pub(super) async fn whole_picture(
+        &self,
+        account: [u8; 16],
+        format: Format,
+        bytes: Vec<u8>,
+    ) -> Result<Vec<u8>, UploadRefusal> {
+        self.worked(account, move |worker| worker.whole(format, &bytes))
+            .await
+    }
+
+    /// One use of the worker, in one of its slots and charged to `account`.
+    async fn worked<T: Send + 'static>(
+        &self,
+        account: [u8; 16],
+        work: impl FnOnce(&central_picture::Worker) -> Result<T, Refusal> + Send + 'static,
+    ) -> Result<T, UploadRefusal> {
         let worker = self
             .pictures
             .worker
@@ -328,18 +354,14 @@ impl IdentityService {
         let slot =
             Slot::take(&self.pictures.slots, account).ok_or(UploadRefusal::Account(Error::Busy))?;
         self.store.charge_picture(account).await?;
-        let converted = tokio::task::spawn_blocking(move || {
-            let converted = worker.convert(format, &bytes);
+        tokio::task::spawn_blocking(move || {
+            let made = work(&worker);
             drop(slot);
-            converted
+            made
         })
         .await
         .map_err(|_| UploadRefusal::Picture(Refusal::Failed))?
-        .map_err(UploadRefusal::Picture)?;
-        kept_still(&converted.motion);
-        let mut key: PictureKey = [0; 16];
-        getrandom::fill(&mut key).map_err(|_| UploadRefusal::Account(Error::Unavailable))?;
-        Ok((key, converted))
+        .map_err(UploadRefusal::Picture)
     }
 
     /// Convert and store an admitted upload of `bytes`, declared `format`.

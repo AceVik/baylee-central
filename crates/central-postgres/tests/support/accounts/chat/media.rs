@@ -2,7 +2,7 @@
 use super::{AccountStore, Error, Token};
 use central_api::{
     admin::AdminAnswer,
-    chat_media::{Answer, Evidence, Kind, Limits, MIN_FILE, Request, Upload},
+    chat_media::{Answer, Evidence, Kind, Limits, MAX_SHOWN, MIN_FILE, Request, Upload},
 };
 use central_postgres::media::{PublishError, Space};
 use sea_orm::{
@@ -399,6 +399,66 @@ async fn report_limits(
     let Answer::Reported { report } = answer else {
         panic!()
     };
+    db.execute_raw(Statement::from_sql_and_values(
+        DbBackend::Postgres,
+        "DELETE FROM central_identity.reports WHERE id=$1",
+        [Uuid::from_bytes(report).into()],
+    ))
+    .await
+    .unwrap();
+    store.media_delete(a, id).await.unwrap();
+    store.media_unlinked(vec![id]).await.unwrap();
+    db.execute_raw(command(
+        "DELETE FROM central_identity.media_report_days
+        WHERE account=(SELECT account_id FROM central_identity.sessions WHERE digest=$1)",
+    ))
+    .await
+    .unwrap();
+    report_picture(store, db, [a, b], seq).await;
+}
+
+/// A picture is reserved as large as Central may keep it, however small the
+/// copy is that comes, and is kept no larger.
+async fn report_picture(
+    store: &AccountStore,
+    db: &DatabaseConnection,
+    [a, b]: [&Token; 2],
+    seq: u64,
+) {
+    let (id, secret) = for_group(store, a).await;
+    let request = Request::Report {
+        seq,
+        id,
+        secret,
+        note: "Review".into(),
+        evidence: Some(Evidence {
+            bytes: 1_000,
+            sha256: [5; 32],
+        }),
+    };
+    let Answer::Reported { report } = store.media_report(b, request).await.unwrap() else {
+        panic!()
+    };
+    let spent = db
+        .query_one_raw(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            "SELECT bytes FROM central_identity.media_report_days
+        WHERE account=(SELECT account_id FROM central_identity.sessions WHERE digest=$1)
+          AND day=(statement_timestamp() AT TIME ZONE 'UTC')::date",
+            [b.digest().to_vec().into()],
+        ))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(spent.try_get::<i64>("", "bytes").unwrap(), 3 << 20);
+    let most = MAX_SHOWN as usize;
+    assert!(
+        store
+            .media_attach(b, report, vec![7; most + 1])
+            .await
+            .is_err()
+    );
+    store.media_attach(b, report, vec![7; most]).await.unwrap();
     db.execute_raw(Statement::from_sql_and_values(
         DbBackend::Postgres,
         "DELETE FROM central_identity.reports WHERE id=$1",

@@ -2,15 +2,17 @@
 //! answer on its standard output, then the worker exits. Both are framed by
 //! a magic, a version and lengths, and both are read with bounds.
 //!
-//! Request: `BCPQ`, version 2, the format's byte, the length (u32, big
-//! endian), the file. Answer: `BCPA`, version 2, then either 0, the AVIF's
-//! length and bytes, the PNG's length and bytes and the [`Motion`]'s byte
-//! (for a sequence followed by its length and bytes), or 1 and a refusal's
-//! byte. Nothing may follow either.
-use super::{Format, MAX_AVIF, MAX_PNG, MAX_SEQUENCE};
+//! Request: `BCPQ`, or `BCPW` for the whole picture ([`Purpose`]), version
+//! 2, the format's byte, the length (u32, big endian), the file. Answer:
+//! `BCPA`, version 2, then either 0, the AVIF's length and bytes, the PNG's
+//! length and bytes and the [`Motion`]'s byte (for a sequence followed by
+//! its length and bytes), or 1 and a refusal's byte, or 2 and the whole
+//! picture's PNG with its length. Nothing may follow any of them.
+use super::{Format, MAX_AVIF, MAX_PNG, MAX_SEQUENCE, MAX_WHOLE};
 use std::io::Read;
 
 const REQUEST_MAGIC: &[u8; 4] = b"BCPQ";
+const WHOLE_MAGIC: &[u8; 4] = b"BCPW";
 const ANSWER_MAGIC: &[u8; 4] = b"BCPA";
 const VERSION: u8 = 2;
 const HEADER: usize = 10;
@@ -19,6 +21,18 @@ const HEADER: usize = 10;
 pub const MAX_REQUEST: usize = HEADER + super::MAX_UPLOAD;
 /// The largest answer: its header and every picture at its bound.
 pub const MAX_ANSWER: usize = 6 + 4 + MAX_AVIF + 4 + MAX_PNG + 1 + 4 + MAX_SEQUENCE;
+/// The largest answer with a whole picture.
+pub(crate) const MAX_WHOLE_ANSWER: usize = 6 + 4 + MAX_WHOLE;
+
+/// What a picture is made of a file for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Purpose {
+    /// The centred square that stands for somebody.
+    Profile,
+    /// All of it, no longer than [`super::WHOLE_SIDE`], for somebody who
+    /// judges a report.
+    Whole,
+}
 
 /// Why a picture was not taken. The closed list the page has words for;
 /// nothing of the file or of a decoder's message is ever passed on.
@@ -152,13 +166,16 @@ impl Motion {
 ///
 /// # Errors
 /// `TooLarge` beyond the format's bound.
-pub fn request(format: Format, bytes: &[u8]) -> Result<Vec<u8>, Refusal> {
+pub fn request(purpose: Purpose, format: Format, bytes: &[u8]) -> Result<Vec<u8>, Refusal> {
     if bytes.len() > format.max_bytes() {
         return Err(Refusal::TooLarge);
     }
     let length = u32::try_from(bytes.len()).map_err(|_| Refusal::TooLarge)?;
     let mut out = Vec::with_capacity(HEADER + bytes.len());
-    out.extend_from_slice(REQUEST_MAGIC);
+    out.extend_from_slice(match purpose {
+        Purpose::Profile => REQUEST_MAGIC,
+        Purpose::Whole => WHOLE_MAGIC,
+    });
     out.push(VERSION);
     out.push(format.code());
     out.extend_from_slice(&length.to_be_bytes());
@@ -172,12 +189,17 @@ pub fn request(format: Format, bytes: &[u8]) -> Result<Vec<u8>, Refusal> {
 /// `Malformed` for a frame that is broken, cut short or followed by
 /// anything; `TooLarge` for a length beyond the format's bound, refused
 /// before a byte of the file is read.
-pub fn read_request(input: &mut impl Read) -> Result<(Format, Vec<u8>), Refusal> {
+pub fn read_request(input: &mut impl Read) -> Result<(Purpose, Format, Vec<u8>), Refusal> {
     let mut header = [0; HEADER];
     input
         .read_exact(&mut header)
         .map_err(|_| Refusal::Malformed)?;
-    if &header[..4] != REQUEST_MAGIC || header[4] != VERSION {
+    let purpose = match &header[..4] {
+        magic if magic == REQUEST_MAGIC => Purpose::Profile,
+        magic if magic == WHOLE_MAGIC => Purpose::Whole,
+        _ => return Err(Refusal::Malformed),
+    };
+    if header[4] != VERSION {
         return Err(Refusal::Malformed);
     }
     let format = Format::from_code(header[5]).ok_or(Refusal::Unsupported)?;
@@ -196,7 +218,7 @@ pub fn read_request(input: &mut impl Read) -> Result<(Format, Vec<u8>), Refusal>
     if bytes.len() != length {
         return Err(Refusal::Malformed);
     }
-    Ok((format, bytes))
+    Ok((purpose, format, bytes))
 }
 
 /// The answer frame for `result`.
@@ -268,6 +290,36 @@ pub fn read_answer(bytes: &[u8]) -> Option<Result<Output, Refusal>> {
     }
 }
 
+/// The answer frame for a whole picture.
+#[must_use]
+pub fn whole(result: &Result<Vec<u8>, Refusal>) -> Vec<u8> {
+    let png = match result {
+        Ok(png) => png,
+        Err(refusal) => return answer(&Err(*refusal)),
+    };
+    let mut out = Vec::with_capacity(10 + png.len());
+    out.extend_from_slice(ANSWER_MAGIC);
+    out.push(VERSION);
+    out.push(2);
+    push_part(&mut out, png);
+    out
+}
+
+/// The whole picture in `bytes`, which must be exactly one frame within its
+/// bounds, or the refusal; `None` for anything else.
+#[must_use]
+pub fn read_whole(bytes: &[u8]) -> Option<Result<Vec<u8>, Refusal>> {
+    let rest = bytes.strip_prefix(ANSWER_MAGIC)?;
+    match *rest {
+        [VERSION, 1, code] => Some(Err(Refusal::from_code(code)?)),
+        [VERSION, 2, ref rest @ ..] => {
+            let (png, rest) = part(rest, MAX_WHOLE)?;
+            rest.is_empty().then(|| Ok(png.to_vec()))
+        }
+        _ => None,
+    }
+}
+
 /// `part` with its length (u32, big endian) in front. A part beyond u32 is
 /// beyond every bound and refused by the reader as broken.
 fn push_part(out: &mut Vec<u8>, part: &[u8]) {
@@ -294,11 +346,11 @@ mod tests {
 
     #[test]
     fn a_request_round_trips_and_nothing_else_is_read() {
-        let framed = request(Format::Gif, b"GIF89a").unwrap();
+        let framed = request(Purpose::Profile, Format::Gif, b"GIF89a").unwrap();
         assert_eq!(&framed[..6], b"BCPQ\x02\x03");
         assert_eq!(
             read_request(&mut Cursor::new(&framed)).unwrap(),
-            (Format::Gif, b"GIF89a".to_vec())
+            (Purpose::Profile, Format::Gif, b"GIF89a".to_vec())
         );
         // a length that lies, either way, and anything after the frame
         let mut longer = framed.clone();
@@ -330,13 +382,13 @@ mod tests {
 
     #[test]
     fn a_request_header_is_checked_before_its_body() {
-        let mut framed = request(Format::Png, b"x").unwrap();
+        let mut framed = request(Purpose::Profile, Format::Png, b"x").unwrap();
         framed[0] = b'X';
         assert_eq!(
             read_request(&mut Cursor::new(&framed)),
             Err(Refusal::Malformed)
         );
-        let mut framed = request(Format::Png, b"x").unwrap();
+        let mut framed = request(Purpose::Profile, Format::Png, b"x").unwrap();
         // the first version, and one to come
         framed[4] = 1;
         assert_eq!(
@@ -348,7 +400,7 @@ mod tests {
             read_request(&mut Cursor::new(&framed)),
             Err(Refusal::Malformed)
         );
-        let mut framed = request(Format::Png, b"x").unwrap();
+        let mut framed = request(Purpose::Profile, Format::Png, b"x").unwrap();
         framed[5] = 0;
         assert_eq!(
             read_request(&mut Cursor::new(&framed)),
@@ -363,7 +415,7 @@ mod tests {
         let svg = [b"BCPQ\x02\x06".as_slice(), &(1_048_577_u32).to_be_bytes()].concat();
         assert_eq!(read_request(&mut Cursor::new(&svg)), Err(Refusal::TooLarge));
         assert_eq!(
-            request(Format::Svg, &vec![b' '; 1_048_577]),
+            request(Purpose::Profile, Format::Svg, &vec![b' '; 1_048_577]),
             Err(Refusal::TooLarge)
         );
     }

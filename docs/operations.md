@@ -1561,7 +1561,7 @@ out all settings, in bytes, counts, seconds and days.
   "chat_media": {
     "directory": "/opt/baylee-central/state/chat-media",
     "limits": {
-      "picture_bytes": 8388608, "voice_bytes": 2097152, "video_bytes": 16777216,
+      "picture_bytes": 8388608, "voice_bytes": 2097152, "video_bytes": 67108864,
       "hourly": 60, "account_bytes": 536870912, "store_bytes": 21474836480,
       "account_uploads": 2, "uploads": 16, "seconds": 60, "days": 30,
       "floor_bytes": 1073741824

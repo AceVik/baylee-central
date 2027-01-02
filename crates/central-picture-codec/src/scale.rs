@@ -1,4 +1,5 @@
-//! The centred square, averaged exactly to 256 × 256 and turned upright.
+//! The centred square, averaged exactly to 256 × 256 and turned upright;
+//! and the whole picture for a report, no longer than it may be.
 //!
 //! Each output pixel is the average of the source area it covers, weighted
 //! by the share of each source pixel inside it and by its alpha, in integer
@@ -42,15 +43,53 @@ pub(crate) fn square_of(
     }
     let side = width.min(height);
     let (x0, y0) = ((width - side) / 2, (height - side) / 2);
-    let spans = spans(side);
-    let mut out = vec![0_u8; OUT * OUT * 4];
+    let spans = spans(side, OUT);
+    let out = averaged(&rgba[(y0 * width + x0) * 4..], width, [&spans, &spans]);
+    Ok(Square(orient(&out, [OUT; 2], orientation)))
+}
+
+/// All of `raster`, upright, averaged to sides of at most `most`; one that
+/// fits keeps its size. Its width and height, and its pixels.
+pub(crate) fn whole(raster: &Raster, most: usize) -> Result<([usize; 2], Vec<u8>), Refusal> {
+    let width = usize::try_from(raster.width).map_err(|_| Refusal::Failed)?;
+    let height = usize::try_from(raster.height).map_err(|_| Refusal::Failed)?;
+    if raster.rgba.len() != width * height * 4 || width == 0 || height == 0 || most == 0 {
+        return Err(Refusal::Failed);
+    }
+    let long = width.max(height);
+    let fitted = |side: usize| {
+        if long <= most {
+            side
+        } else {
+            ((side * most + long / 2) / long).max(1)
+        }
+    };
+    let shape = [fitted(width), fitted(height)];
+    let covered = [spans(width, shape[0]), spans(height, shape[1])];
+    let out = averaged(&raster.rgba, width, [&covered[0], &covered[1]]);
+    let upright = match raster.orientation {
+        5..=8 => [shape[1], shape[0]],
+        _ => shape,
+    };
+    Ok((upright, orient(&out, shape, raster.orientation)))
+}
+
+/// What the positions of `across` and `down` cover of `rgba`, whose lines
+/// are `width` samples apart.
+fn averaged(rgba: &[u8], width: usize, [across, down]: [&[Span]; 2]) -> Vec<u8> {
+    let wide = across.len();
+    let reach = across
+        .last()
+        .and_then(|span| span.last())
+        .map_or(0, |&(x, _)| x + 1);
+    let mut out = vec![0_u8; wide * down.len() * 4];
     // Per output row: Σ w·a·r, Σ w·a·g, Σ w·a·b, Σ w·a and Σ w per column.
-    let mut sums = vec![[0_u64; 5]; OUT];
-    for (oy, rows) in spans.iter().enumerate() {
+    let mut sums = vec![[0_u64; 5]; wide];
+    for (oy, rows) in down.iter().enumerate() {
         sums.fill([0; 5]);
         for &(sy, wy) in rows {
-            let row = &rgba[((y0 + sy) * width + x0) * 4..][..side * 4];
-            for (ox, columns) in spans.iter().enumerate() {
+            let row = &rgba[sy * width * 4..][..reach * 4];
+            for (ox, columns) in across.iter().enumerate() {
                 let sum = &mut sums[ox];
                 for &(sx, wx) in columns {
                     let p = &row[sx * 4..sx * 4 + 4];
@@ -65,7 +104,7 @@ pub(crate) fn square_of(
             }
         }
         for (ox, sum) in sums.iter().enumerate() {
-            let pixel = &mut out[(oy * OUT + ox) * 4..][..4];
+            let pixel = &mut out[(oy * wide + ox) * 4..][..4];
             let alpha = rounded(sum[3], sum[4]);
             if alpha == 0 || sum[3] == 0 {
                 pixel.copy_from_slice(&[0, 0, 0, 0]);
@@ -77,7 +116,7 @@ pub(crate) fn square_of(
             }
         }
     }
-    Ok(Square(orient(&out, orientation)))
+    out
 }
 
 /// `numerator / denominator`, rounded half up, as a sample.
@@ -88,21 +127,24 @@ fn rounded(numerator: u64, denominator: u64) -> u8 {
     u8::try_from((numerator + denominator / 2) / denominator).unwrap_or(u8::MAX)
 }
 
-/// For each of the [`SIDE`] output positions, the source positions it covers
-/// within `side` and the share of each, in units of 1/[`SIDE`] of a source
-/// pixel; the shares of one output position add up to `side`.
-fn spans(side: usize) -> Vec<Vec<(usize, u64)>> {
-    (0..OUT)
+/// The source positions an output position covers, and the share of each.
+type Span = Vec<(usize, u64)>;
+
+/// For each of `to` output positions, the source positions it covers within
+/// `side` and the share of each, in units of 1/`to` of a source pixel; the
+/// shares of one output position add up to `side`.
+fn spans(side: usize, to: usize) -> Vec<Span> {
+    (0..to)
         .map(|o| {
             // The output position covers [o·side, (o+1)·side) in units of
-            // 1/SIDE source pixels.
+            // 1/to source pixels.
             let (start, end) = (o * side, (o + 1) * side);
-            let first = start / OUT;
-            let last = (end - 1) / OUT;
+            let first = start / to;
+            let last = (end - 1) / to;
             (first..=last)
                 .map(|s| {
-                    let from = start.max(s * OUT);
-                    let to = end.min((s + 1) * OUT);
+                    let from = start.max(s * to);
+                    let to = end.min((s + 1) * to);
                     (s, u64::try_from(to - from).unwrap_or(0))
                 })
                 .filter(|&(_, w)| w > 0)
@@ -111,28 +153,29 @@ fn spans(side: usize) -> Vec<Vec<(usize, u64)>> {
         .collect()
 }
 
-/// `pixels` (an `OUT`² square) turned upright from EXIF orientation `o`.
-fn orient(pixels: &[u8], o: u8) -> Vec<u8> {
-    if o == 1 {
+/// `pixels` (`wide` by `high`) turned upright from EXIF orientation `o`.
+fn orient(pixels: &[u8], [wide, high]: [usize; 2], o: u8) -> Vec<u8> {
+    if !(2..=8).contains(&o) {
         return pixels.to_vec();
     }
-    let last = OUT - 1;
+    let (right, low) = (wide - 1, high - 1);
+    // From the fifth on the sides change places.
+    let (columns, lines) = if o >= 5 { (high, wide) } else { (wide, high) };
     let mut out = vec![0; pixels.len()];
-    for y in 0..OUT {
-        for x in 0..OUT {
+    for y in 0..lines {
+        for x in 0..columns {
             // Where the upright pixel (x, y) is in the stored picture.
             let (sx, sy) = match o {
-                2 => (last - x, y),
-                3 => (last - x, last - y),
-                4 => (x, last - y),
+                2 => (right - x, y),
+                3 => (right - x, low - y),
+                4 => (x, low - y),
                 5 => (y, x),
-                6 => (y, last - x),
-                7 => (last - y, last - x),
-                8 => (last - y, x),
-                _ => (x, y),
+                6 => (y, low - x),
+                7 => (right - y, low - x),
+                _ => (right - y, x),
             };
-            let from = (sy * OUT + sx) * 4;
-            out[(y * OUT + x) * 4..][..4].copy_from_slice(&pixels[from..from + 4]);
+            let from = (sy * wide + sx) * 4;
+            out[(y * columns + x) * 4..][..4].copy_from_slice(&pixels[from..from + 4]);
         }
     }
     out
@@ -164,7 +207,7 @@ mod tests {
     #[test]
     fn shares_add_up_for_every_size() {
         for side in [16, 100, 255, 256, 257, 511, 512, 1000, 4096] {
-            for span in spans(side) {
+            for span in spans(side, OUT) {
                 assert_eq!(
                     span.iter().map(|&(_, w)| w).sum::<u64>(),
                     side as u64,
@@ -293,9 +336,52 @@ mod tests {
     }
 
     #[test]
+    fn a_whole_picture_keeps_its_edges_its_shape_and_its_way_up() {
+        // Each corner has its own colour.
+        let corners = |orientation| {
+            let mut r = raster(300, 100, |x, y| match (x < 150, y < 50) {
+                (true, true) => [200, 0, 0, 255],
+                (false, true) => [0, 200, 0, 255],
+                (true, false) => [0, 0, 200, 255],
+                (false, false) => [200, 200, 0, 255],
+            });
+            r.orientation = orientation;
+            r
+        };
+        let seen = |[wide, high]: [usize; 2], rgba: &[u8]| {
+            [(0, 0), (wide - 1, 0), (0, high - 1), (wide - 1, high - 1)]
+                .map(|(x, y)| <[u8; 3]>::try_from(&rgba[(y * wide + x) * 4..][..3]).unwrap())
+        };
+        let (red, green, blue, yellow) = ([200, 0, 0], [0, 200, 0], [0, 0, 200], [200, 200, 0]);
+        // One that fits stays as it is, sample by sample.
+        let unchanged = whole(&corners(1), 300).unwrap();
+        assert_eq!(unchanged, ([300, 100], corners(1).rgba));
+        let expected = [
+            (1, [60, 20], [red, green, blue, yellow]),
+            (2, [60, 20], [green, red, yellow, blue]),
+            (3, [60, 20], [yellow, blue, green, red]),
+            (4, [60, 20], [blue, yellow, red, green]),
+            (5, [20, 60], [red, blue, green, yellow]),
+            (6, [20, 60], [blue, red, yellow, green]),
+            (7, [20, 60], [yellow, green, blue, red]),
+            (8, [20, 60], [green, yellow, red, blue]),
+        ];
+        for (orientation, size, colours) in expected {
+            let (got, rgba) = whole(&corners(orientation), 60).unwrap();
+            assert_eq!(got, size, "{orientation}");
+            assert_eq!(rgba.len(), size[0] * size[1] * 4);
+            assert_eq!(seen(got, &rgba), colours, "{orientation}");
+        }
+        // A line stays one.
+        let line = raster(4_000, 16, |_, _| [9, 9, 9, 255]);
+        assert_eq!(whole(&line, 100).unwrap().0, [100, 1]);
+    }
+
+    #[test]
     fn a_broken_raster_is_refused() {
         let mut broken = raster(16, 16, |_, _| [0, 0, 0, 255]);
         broken.rgba.pop();
         assert!(square(&broken).is_err());
+        assert!(whole(&broken, 100).is_err());
     }
 }
