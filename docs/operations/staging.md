@@ -8,7 +8,8 @@ push, CI run or measured profile.
 
 ## The two machines
 
-Use Baylee's `~/.config/baylee/staging.toml`, outside the checkout.
+Use Baylee's `~/.config/baylee/staging.toml`, outside the checkout. What
+only Baylee's tool needs there (`client_key`, `client_target`) is passed over.
 Both destinations must work over your own ssh without a password. The
 staging machine runs the installer as root: log in as root or as a user
 whose `sudo` asks nothing. The machines need no access to each other.
