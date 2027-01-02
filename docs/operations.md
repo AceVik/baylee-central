@@ -160,7 +160,8 @@ build older than it ends `--modes` with its usage and status 1.
   are still served; [profile pictures](#profile-pictures)), and
   `funding: {"liberapay": …, "github": {"token": …}, "kofi": {"token": …, "record": …}}`,
   the donation platforms (absent means Liberapay's public figures and nothing else;
-  [donations](#donations)).
+  [donations](#donations)), and `call_relay: {"listen": …, "public": …}`, the relay for
+  calls that find no direct way (absent means off; [the call relay](#the-call-relay)).
 - `--check-accounts-stdin` reads a service document as `--accounts-stdin` would, connects to
   nothing and exits, so that a build can be asked whether it would start; a `mail` block or a
   picture socket the service would refuse is refused here too. The installer asks it before
@@ -335,6 +336,74 @@ is logged.
   sockets; one that cannot be checked twice in a row closes them all, and
   their clients poll and dial again. A stop closes every socket (1001), waits
   three seconds, then ends the rest.
+
+### The call relay
+
+Two clients whose networks do not let them reach each other pass their call
+through Central ([the relay](accounts/calls.md#the-relay)). It is off until
+the service document has this block. Before that, check that the published
+privacy notice says that a call may pass through the server, sealed, with the
+addresses of both sides in memory for its length.
+
+```json
+{
+  "call_relay": {
+    "listen": ["203.0.113.7:3478", "[2001:db8::7]:3478"]
+  }
+}
+```
+
+- `listen`: one to four UDP addresses. Name the machine's own addresses, one
+  for each IP version, and not `0.0.0.0` or `[::]`: a machine with several
+  addresses could otherwise answer from another one than was asked, and the
+  client's router would drop it. Any port from 1024 up needs no right; 3478 is
+  the usual one for calls, which many networks let through.
+- `public`: the same as clients reach them, for a machine behind an address
+  translation, for example `"listen": ["10.0.0.5:3478"], "public":
+  ["203.0.113.7:3478"]`. Without it clients are told `listen`.
+
+`--check-accounts-stdin` refuses a block the service would refuse. An address
+that is not there when Central starts (an IPv6 address often comes late) does
+not stop it: Central says so once, tries again every ten seconds, and the
+WebSocket serves until then.
+
+**The unit** needs no change: `RestrictAddressFamilies` has both families, and
+the ports are unprivileged. The two addresses take two file descriptors and two
+threads, and a WebSocket is one of the listener's 512 sockets.
+
+**The firewall** must let the UDP port in, for both IP versions, for example
+
+```sh
+sudo ufw allow 3478/udp
+```
+
+`ops/central-limits.nft` does not count it. Connection tracking is not needed
+for it: what the relay does not know costs one look into a small table.
+
+**The proxy.** The site-wide Caddy rule covers the WebSocket,
+`GET /v1/call/relay` over HTTP/1.1 Upgrade. With a route allowlist, add this
+exact path to the account listener's WebSocket rules. Keep access logs off.
+
+**The system's buffers.** A large picture arrives faster than one thread
+passes it on. Linux keeps about 200 KiB of it unless told otherwise, and
+drops the rest. Central asks for 4 MiB for each address and gets what the
+system allows:
+
+```sh
+printf 'net.core.rmem_max = 4194304\nnet.core.wmem_max = 4194304\n' \
+  | sudo tee /etc/sysctl.d/60-baylee-central-call-relay.conf
+sudo sysctl --system
+```
+
+Set it before Central starts. `ss -uamn 'sport = :3478'` shows what each
+socket has (`rb`) and how many datagrams were dropped there (`d`).
+
+**The line.** 50 calls at the limit are 600 Mbit/s in and 600 out. To allow
+fewer, change `ROOMS` or `RATE` in `crates/central-identity/src/calls/relay.rs`.
+
+**Check** from outside after the restart: two clients that are told to use the
+relay alone hear each other. Nothing is logged of a call, so the counters of
+the interface are all there is to see on the machine.
 
 ### Connection limits in front of the proxy
 

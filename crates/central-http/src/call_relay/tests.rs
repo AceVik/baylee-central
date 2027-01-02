@@ -7,6 +7,8 @@ use tokio::{
     sync::watch,
 };
 
+mod load;
+
 const ONE: [u8; 16] = [1; 16];
 const TWO: [u8; 16] = [2; 16];
 const CALL: [u8; 16] = [9; 16];
@@ -184,11 +186,12 @@ fn an_address_that_is_taken_is_had_later() {
     let (_, told) = side(&running.ports.relay, [ONE, TWO]);
     assert!(told.is_empty(), "nobody is sent there yet");
     drop(taken);
-    // the thread tries again when it is woken
-    running.threads[0].thread().unpark();
     let end = Instant::now() + Duration::from_secs(10);
     while running.ports.sockets[0].get().is_none() {
         assert!(Instant::now() < end);
+        // The thread tries again each time it is woken. Once may not do:
+        // the address is free for everybody on this machine.
+        running.threads[0].thread().unpark();
         thread::sleep(Duration::from_millis(5));
     }
     End::new(&running.ports.relay, [ONE, TWO]);

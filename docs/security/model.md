@@ -33,6 +33,8 @@ group membership. The devices use those keys to prepare deliveries.
 For [private chat files](../accounts/chat-media.md), devices also hold the
 file key. Central checks the caller’s relationship to the sender and a
 separate access secret. A reporter may disclose an opened copy.
+A [relayed call](../accounts/calls.md#the-relay) is sealed between the two
+devices. Central passes it on and sees addresses, sizes and times.
 See [chat identities and messages](../accounts/central-chat.md) and
 [the browser worker](../accounts/browser-crypto.md).
 
