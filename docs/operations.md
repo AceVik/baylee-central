@@ -1561,8 +1561,8 @@ out all settings, in bytes, counts, seconds and days.
   "chat_media": {
     "directory": "/opt/baylee-central/state/chat-media",
     "limits": {
-      "picture_bytes": 2097152, "voice_bytes": 2097152, "video_bytes": 16777216,
-      "hourly": 60, "account_bytes": 209715200, "store_bytes": 21474836480,
+      "picture_bytes": 8388608, "voice_bytes": 2097152, "video_bytes": 16777216,
+      "hourly": 60, "account_bytes": 536870912, "store_bytes": 21474836480,
       "account_uploads": 2, "uploads": 16, "seconds": 60, "days": 30,
       "floor_bytes": 1073741824
     }
@@ -1580,7 +1580,8 @@ database transactions and caches disk and store totals for one second.
 Admission checks the current store total and subtracts new publications
 and pending reservations from the sampled disk space above the floor.
 Allow headroom for directories, allocation units and other writers.
-The deadline is 1–60 seconds. Lifetime is 1–365 periods of 24 hours.
+The deadline is 1–60 seconds. Every whole 128 KiB of a file adds one,
+up to 240 in all. Lifetime is 1–365 periods of 24 hours.
 A change applies to new files. Review the notice before changing it.
 
 Use a dedicated private directory under the service state directory.

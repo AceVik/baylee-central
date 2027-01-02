@@ -25,7 +25,6 @@ use std::{
     pin::Pin,
     sync::Arc,
     task::{Context, Poll},
-    time::Duration,
 };
 use tokio::{
     fs::File,
@@ -267,7 +266,8 @@ pub(crate) async fn upload(State(native): State<Native>, request: Request) -> Re
             sealed(&native, &presented, place, body, size).await
         }
     };
-    match tokio::time::timeout(Duration::from_secs(u64::from(limits.seconds)), work).await {
+    let length = u32::try_from(size).unwrap_or(u32::MAX);
+    match tokio::time::timeout(limits.patience(length), work).await {
         Ok(Ok(response)) => response,
         Ok(Err(ReceiveError::Failed(error))) => failure(error),
         Ok(Err(ReceiveError::Timeout)) | Err(_) => timed_out(),

@@ -1,6 +1,7 @@
 //! Sealed chat files. See docs/accounts/chat-media.md for the two binary frames.
 use crate::Token;
 use serde::{Deserialize, Serialize};
+use std::time::Duration;
 
 /// Native PUT, one announcement followed by exactly the announced bytes.
 pub const UPLOAD: &str = "/v1/chat-media/upload";
@@ -18,6 +19,8 @@ pub const MIN_FILE: u32 = 1024;
 pub const ACCOUNT_FILES: u64 = 4096;
 /// Hard bound for the binary reader.
 pub const MAX_FILE: u32 = 64 * 1024 * 1024;
+/// The longest any body may take. A reservation lives a minute longer.
+pub const MAX_SECONDS: u32 = 240;
 /// Bytes before the ciphertext.
 pub const PREFIX: usize = 69;
 
@@ -77,7 +80,7 @@ pub struct Limits {
     pub account_uploads: u32,
     /// Simultaneous uploads by everyone.
     pub uploads: u32,
-    /// Absolute body deadline.
+    /// Body deadline of a small file. [`Limits::patience`] adds to it by size.
     pub seconds: u32,
     /// Lifetime in periods of 24 hours.
     pub days: u32,
@@ -89,11 +92,12 @@ impl Default for Limits {
     fn default() -> Self {
         const MIB: u32 = 1 << 20;
         Self {
-            picture_bytes: 2 * MIB,
+            // A picture of 4096 pixels a side, or a minute of a moving one.
+            picture_bytes: 8 * MIB,
             voice_bytes: 2 * MIB,
             video_bytes: 16 * MIB,
             hourly: 60,
-            account_bytes: 200 << 20,
+            account_bytes: 512 << 20,
             store_bytes: 20 << 30,
             account_uploads: 2,
             uploads: 16,
@@ -113,6 +117,14 @@ impl Limits {
             Kind::Voice => self.voice_bytes,
             Kind::Video => self.video_bytes,
         }
+    }
+
+    /// How long a body of this size may take in all: a second more for every
+    /// 128 KiB, so a line of one megabit a second still gets a picture through.
+    #[must_use]
+    pub fn patience(self, bytes: u32) -> Duration {
+        let seconds = self.seconds.saturating_add(bytes / (128 << 10));
+        Duration::from_secs(u64::from(seconds.min(MAX_SECONDS)))
     }
 
     /// Check the sealed length before asking the store for a reservation.
@@ -364,6 +376,14 @@ mod tests {
             }
         }
         assert!(decode::<Limits>(br#"{"day":1}"#).is_err());
+        for (bytes, seconds) in [
+            (MIN_FILE, 60),
+            (8 << 20, 124),
+            (16 << 20, 188),
+            (MAX_FILE, 240),
+        ] {
+            assert_eq!(defaults.patience(bytes).as_secs(), seconds);
+        }
     }
 
     #[test]
