@@ -14,7 +14,7 @@ impl AccountStore {
             "DELETE FROM central_identity.chat_media WHERE id IN (SELECT id FROM central_identity.chat_media
               WHERE expires <= statement_timestamp() ORDER BY expires LIMIT 256)",
             "UPDATE central_identity.media_starts SET active=false WHERE id IN
-             (SELECT id FROM central_identity.media_starts WHERE active AND started<=statement_timestamp()-interval '2 minutes' LIMIT 256)",
+             (SELECT id FROM central_identity.media_starts WHERE active AND started<=statement_timestamp()-interval '5 minutes' LIMIT 256)",
             "DELETE FROM central_identity.media_starts WHERE id IN (SELECT id FROM central_identity.media_starts
              WHERE started<=statement_timestamp()-interval '1 hour' ORDER BY started LIMIT 256)",
             "DELETE FROM central_identity.media_report_starts WHERE (account,started) IN

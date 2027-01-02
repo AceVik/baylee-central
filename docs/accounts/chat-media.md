@@ -36,8 +36,8 @@ the ciphertext, including any nonce and authentication overhead.
 | 37 | 32 | SHA-256 of access secret |
 | 69 | declared length | Ciphertext |
 
-The default maximum sealed lengths are 2 MiB for pictures and voice and
-16 MiB for video. Leave room for padding and overhead. The sender must
+The default maximum sealed lengths are 8 MiB for pictures, 2 MiB for
+voice and 16 MiB for video. Leave room for padding and overhead. The sender must
 have an accepted contact or belong to a personal group. No recipient is
 named. A successful response is HTTP 200 with JSON `Stored`. Expiry is
 Unix time in seconds. Publish the message only after this response.
@@ -48,12 +48,13 @@ Pad to at least 1 KiB of sealed bytes. The account can hold up to 4,096
 live files and pending uploads together. The defaults allow 60 starts
 per rolling hour, two concurrent uploads per account and 16 in total.
 Valid starts count even when capacity is unavailable or a transfer
-stops early. Default storage is 200 MiB per account and 20 GiB in all.
+stops early. Default storage is 512 MiB per account and 20 GiB in all.
 The default lifetime is 30 days.
 
 For both kinds of PUT, send the complete prefix within five seconds.
 Then send at least 16 KiB per five seconds until the body is complete.
-The overall deadline defaults to 60 seconds.
+The overall deadline defaults to 60 seconds, one more for every whole
+128 KiB and at most 240.
 
 For a framing example, use 1,024 zero bytes as synthetic ciphertext
 and the 32 successive bytes 00 through 1f as a test secret. The prefix
@@ -152,7 +153,7 @@ For the example above, a first page could look like this.
       }
     ],
     "more": false,
-    "room": 209714176
+    "room": 536869888
   }
 }
 ```

@@ -297,7 +297,7 @@ impl AccountStore {
         let me = actor(&tx, token, true).await?;
         let sql = "WITH taken AS (UPDATE central_identity.media_starts SET active=false
                 WHERE id=$1 AND owner=$2 AND active AND bytes=$3
-                AND started > clock_timestamp()-interval '2 minutes' RETURNING id,owner,bytes)
+                AND started > clock_timestamp()-interval '5 minutes' RETURNING id,owner,bytes)
              INSERT INTO central_identity.chat_media(id,owner,bytes,kind,sha256,access_hash,expires)
                SELECT id,owner,bytes,$4,$5,$6,clock_timestamp()+$7::int*interval '24 hours' FROM taken
              RETURNING floor(extract(epoch FROM expires))::bigint AS expires";
