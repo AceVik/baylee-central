@@ -84,6 +84,9 @@ struct Settings {
     #[serde(default)]
     #[zeroize(skip)]
     chat_media: Option<super::ChatMedia>,
+    #[serde(default)]
+    #[zeroize(skip)]
+    call_relay: Option<super::CallRelay>,
     /// The browser's sign-in at a gateway, as the deployed service's field
     /// (`docs/operations.md` §"The browser's sign-in at a gateway"); absent
     /// means off.
@@ -137,12 +140,14 @@ impl Settings {
                     ("mail", self.mail.is_some()),
                     ("legacy", self.legacy.is_some()),
                     ("tower_origin", self.tower_origin.is_some()),
+                    ("call_relay", self.call_relay.is_some()),
                 ],
             )
             .with_table_decks(self.ranked_table_decks)
             .with_ranked_players_shown(self.admin_ranked_players)
             .with_about_you(self.about_you)
             .with_chat_media(self.chat_media.as_ref().map(super::ChatMedia::setting))?
+            .with_call_relay(self.call_relay.as_ref().map(super::CallRelay::setting))?
             .with_aliases(self.gateway_aliases.clone())?
             .with_page(self.page.as_ref().map(|page| page.origin.as_str()))?
             .with_tower(self.tower_origin.as_deref())

@@ -3,11 +3,21 @@
 //! [`KEPT_SECONDS`](central_api::call::KEPT_SECONDS), never stored, logged or
 //! counted. A restart loses them, and the two programs send theirs again or
 //! give the call up.
+mod outbox;
+mod relay;
+
 use super::{Error, IdentityService, Response, Surface, Token, live::news};
-use central_api::call::{CallRequest, CallResponse, KEPT_SECONDS, PER_MINUTE, Signal, WAITING};
+use central_api::call::{
+    CallRequest, CallResponse, KEPT_SECONDS, PER_MINUTE, Signal, WAITING, call_id, relay::Place,
+};
+pub use outbox::{LATE as CALL_LATE, Outbox, Outgoing, WAITING as CALL_WAITING};
+pub use relay::{
+    Asked as CallAsked, CallRelay, CallRelaySetting, KEPT as CALL_KEPT, RATE as CALL_RATE,
+    ROOMS as CALL_ROOMS, Turn, Way,
+};
 use std::{
     collections::{BTreeMap, VecDeque},
-    sync::PoisonError,
+    sync::{Arc, PoisonError},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -19,6 +29,9 @@ const SHARE: usize = WAITING / 2;
 /// The most accounts whose signals are counted at once.
 const SENDERS: usize = 4_096;
 const KEPT: Duration = Duration::from_secs(KEPT_SECONDS);
+/// How often the store is asked about a place at the relay, if friendships
+/// or sessions end while it answers.
+const ASKED: usize = 3;
 const MINUTE: Duration = Duration::from_mins(1);
 
 struct Waiting {
@@ -65,7 +78,8 @@ impl Calls {
         Ok(())
     }
 
-    /// One more signal of `from`, which the store has allowed.
+    /// One more signal of `from`, or one more place at the relay, which the
+    /// store has allowed.
     fn charge(&mut self, session: [u8; 32], from: [u8; 16], now: Instant) -> Result<(), Error> {
         let over = |begun: Instant| now.saturating_duration_since(begun) >= MINUTE;
         if !self.sent.contains_key(&from) && self.sent.len() >= SENDERS {
@@ -190,6 +204,58 @@ impl IdentityService {
     /// Two accounts are friends no more: what waits between them is dropped.
     pub(super) fn part_calls(&self, one: [u8; 16], other: [u8; 16]) {
         self.calls().part(one, other);
+        self.live.relay().part(one, other);
+    }
+
+    /// Turns on the relay for calls whose two ends do not reach each other.
+    ///
+    /// # Errors
+    /// Addresses no relay can use.
+    pub fn with_call_relay(self, setting: Option<CallRelaySetting>) -> Result<Self, Error> {
+        if let Some(setting) = setting {
+            self.live.relay().begin(setting, Instant::now())?;
+        }
+        Ok(self)
+    }
+
+    /// The relay for the listener that receives and sends for it; none while
+    /// it is off.
+    #[must_use]
+    pub fn call_relay(&self) -> Option<Arc<CallRelay>> {
+        let relay = self.live.relay();
+        relay.is_on().then(|| Arc::clone(relay))
+    }
+
+    /// A place at the relay for who asks, if the store allows the two a call.
+    async fn relay_place(
+        &self,
+        token: &Token,
+        conv: &str,
+        call: [u8; 16],
+    ) -> Result<Option<Place>, Error> {
+        let (relay, session) = (self.live.relay(), token.digest());
+        let mut counted = false;
+        for _ in 0..ASKED {
+            let parted = relay.parted();
+            let [own, other] = self.store.call_pair(token, conv).await?;
+            let now = Instant::now();
+            if !counted {
+                self.calls().charge(session, own, now)?;
+                counted = true;
+            }
+            let asked = CallAsked {
+                own,
+                other,
+                call,
+                session,
+                parted,
+            };
+            match relay.ask(&asked, now) {
+                Err(Error::Conflict) => {}
+                place => return place,
+            }
+        }
+        Err(Error::Busy)
     }
 
     pub(super) async fn call_request(
@@ -222,6 +288,14 @@ impl IdentityService {
                 self.store.call_device(token, &device).await?;
                 CallResponse::Signals {
                     signals: self.calls().take(&device, after, Instant::now()),
+                }
+            }
+            CallRequest::Relay { conv, call } => {
+                let call = call_id(&call).ok_or(Error::Rejected)?;
+                let session = token.digest();
+                self.calls().may_send(&session, Instant::now())?;
+                CallResponse::Relay {
+                    place: self.relay_place(token, &conv, call).await?,
                 }
             }
         };

@@ -173,6 +173,7 @@ impl DevelopmentServer {
             .map_or_else(axum::Router::new, |config| {
                 super::mcp::oauth::native(config, identity.clone(), stats.clone())
             });
+        let calls = identity.call_relay().map(super::call_relay::Running::start);
         let app = super::boundary::with_routes(
             authority,
             self.config.request_bytes().get(),
@@ -183,12 +184,16 @@ impl DevelopmentServer {
                 self.mcp.public,
                 stats,
                 self.countries.clone(),
+                calls.as_ref().map(super::call_relay::Running::ports),
             )
             .merge(private),
         );
         // The push sockets (`ws.rs`), and the periodic check of their sessions.
         let sockets = Sockets::new();
         sockets.sweep(Arc::clone(&identity));
+        if let Some(relay) = identity.call_relay() {
+            sockets.tidy(relay);
+        }
         sockets.check(identity);
         // A report part may take its upload's time. On the heap: with the
         // sockets' set the serving future is large, and its callers' futures
@@ -199,13 +204,18 @@ impl DevelopmentServer {
             Some(sockets),
             shutdown,
         ));
-        let Some((operator, router)) = operator else {
-            return native.await;
+        let result = if let Some((operator, router)) = operator {
+            tokio::select! {
+                result=native=>result,
+                result=operator.run_router(router,CONNECTION,std::future::pending())=>result,
+            }
+        } else {
+            native.await
         };
-        tokio::select! {
-            result=native=>result,
-            result=operator.run_router(router,CONNECTION,std::future::pending())=>result,
+        if let Some(calls) = calls {
+            calls.stop().await;
         }
+        result
     }
 
     /// Serve Baylee's own page (`docs/accounts/page-sign-in.md`, `page.rs`): `/v1/page`
@@ -445,6 +455,11 @@ async fn connect(
         Some(_) => ws::asks(&stream).await,
         None => false,
     };
+    if asked {
+        // What a socket says is small and must not wait for the answer to
+        // what it said before.
+        let _ = stream.set_nodelay(true);
+    }
     let mut builder = http1::Builder::new();
     builder
         .max_headers(32)

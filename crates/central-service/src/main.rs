@@ -44,6 +44,25 @@ impl ChatMedia {
     }
 }
 
+/// The relay for calls whose two ends do not reach each other
+/// (`docs/operations.md` §"The call relay"); absent means off.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CallRelay {
+    listen: Vec<std::net::SocketAddr>,
+    #[serde(default)]
+    public: Vec<std::net::SocketAddr>,
+}
+
+impl CallRelay {
+    fn setting(&self) -> central_identity::CallRelaySetting {
+        central_identity::CallRelaySetting {
+            listen: self.listen.clone(),
+            public: self.public.clone(),
+        }
+    }
+}
+
 /// Every mode, in the order the usage names them; `--modes` prints them.
 const MODES: [&str; 27] = [
     "--dev",

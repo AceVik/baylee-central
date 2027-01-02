@@ -816,3 +816,43 @@ a different secret, withdraw as another account, and purge a report.
 
 The tests exercise the authorization decisions and wire responses. They
 do not establish equal network timing or the authenticity of a report.
+
+## The call relay
+
+[The relay](../accounts/calls.md#the-relay) is the one part of Central that
+receives datagrams from the internet without the proxy. It is off unless
+configured. It passes sealed datagrams between the two sides of one call and
+parses nine bytes of them.
+
+**Who can use it.** A place needs the same as a signal: a standing native
+session of a person who is not suspended, and a friendship without a block. Each
+side has its own random secret. The session number is no secret.
+
+**Reflection and amplification.** What is not signed by a side is never
+answered. A hello and its answer have 60 bytes each. Somebody with a valid place
+could still forge a stranger's address in a hello and have a friend's packets
+sent there. So an address gets packets only after it echoed a value
+that was sent to that address, and that value expires within a minute. An
+address that is not proven gets at most ten answers a second for a side.
+
+**Taking over and replay.** A counter that must rise and the echo, both under
+the MAC, keep a copied hello from moving a side, also when the copy is faster.
+The MACs are compared in constant time. Somebody who can drop
+a side's traffic can end its call, which no relay prevents.
+
+**Resources.** At most 50 calls, two places an account, 6 Mbit/s a side with one
+megabyte at once, and a fixed ring for each WebSocket. A datagram takes one
+short lock and no allocation. A flood of unknown datagrams costs a table
+lookup each. Each UDP address has its own thread, so a flood does not take
+the threads that answer requests, though it does take the machine's line.
+
+**What it learns.** The addresses of both sides, and the time and size of what
+passes. It keeps the addresses in memory while the call lasts and writes
+nothing. A direct call shows each side's address to the other; a relayed
+one does not.
+
+*Check.* `cargo test -p central-api relay`, `cargo test -p central-identity calls`
+and `cargo test -p central-http call_relay` send forged, copied, cut, changed
+and random datagrams, and a side that moves, falls silent or sends too much. The
+SDK suite asks for places over the real listener and ends them with the
+session and the friendship.

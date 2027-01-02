@@ -44,6 +44,8 @@ pub(crate) struct Native {
     /// Where an address is, for the monthly count of password sign-ins
     /// alone (`countries.rs`); none while the operator named no table.
     countries: Option<Arc<super::Countries>>,
+    /// The call relay (`call_relay.rs`); none while it is off.
+    calls: Option<Arc<super::call_relay::Ports>>,
 }
 
 /// The account listener's routes. `deployed` is the listener behind the
@@ -55,6 +57,7 @@ pub(crate) fn router(
     mcp_public: bool,
     stats: super::mcp::Telemetry,
     countries: Option<Arc<super::Countries>>,
+    calls: Option<Arc<super::call_relay::Ports>>,
 ) -> Router {
     let budgets: Arc<Mutex<Budgets>> = Arc::default();
     let unplaced: Option<Arc<Unplaced>> = deployed.then(Arc::default);
@@ -97,6 +100,7 @@ pub(crate) fn router(
         // fixed vocabulary.
         .route("/v1/ws", get(socket))
         .route("/v1/ranked/socket", get(ranked_socket))
+        .route(central_api::call::relay::SOCKET, get(call_socket))
         // Ko-fi's webhook (`docs/operations.md` §"Donations"): Ko-fi speaks no
         // protocol of ours, so it stands below the protocol's layer too.
         .route(KOFI_PATH, post(kofi))
@@ -108,6 +112,7 @@ pub(crate) fn router(
             budgets,
             unplaced,
             countries,
+            calls,
         })
         .merge(mcp)
 }
@@ -141,6 +146,7 @@ impl Native {
             unplaced: deployed.then(Arc::default),
             // No password sign-in and no registration is counted here.
             countries: None,
+            calls: None,
         }
     }
 
@@ -232,6 +238,12 @@ async fn socket(State(native): State<Native>, request: Request) -> Response {
 pub(crate) async fn ranked_socket(State(native): State<Native>, request: Request) -> Response {
     let from = native.origin(request.extensions());
     super::ranked_socket::dial(native.relay, native.identity, from, request)
+}
+
+/// The call relay's WebSocket (`call_relay/socket.rs`).
+async fn call_socket(State(native): State<Native>, request: Request) -> Response {
+    let from = native.origin(request.extensions());
+    super::call_relay::dial(native.calls, from, request)
 }
 
 /// Where Ko-fi delivers: the one route that takes a platform's word for a

@@ -201,6 +201,11 @@ fn serving(
             },
         )))
         .unwrap()
+        .with_call_relay(Some(central_identity::CallRelaySetting {
+            listen: vec![([127, 0, 0, 1], 0).into()],
+            public: Vec::new(),
+        }))
+        .unwrap()
         .with_registration_challenge(1, 64, std::time::Duration::ZERO)
         // Ko-fi's webhook with a synthetic token, recording; nothing is polled
         // here, so Liberapay and GitHub stay off (`support/donations.rs`)

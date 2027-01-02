@@ -10,7 +10,7 @@ use central_api::{
     call::{KIND, Signal},
     chat::{MAX_DEVICES, Sealed},
 };
-use sea_orm::{ConnectionTrait, TransactionTrait};
+use sea_orm::{ConnectionTrait, DatabaseTransaction, TransactionTrait};
 use std::collections::BTreeSet;
 
 /// How far the sender's clock may be off.
@@ -44,18 +44,11 @@ impl AccountStore {
             return Err(Error::Rejected);
         }
         let tx = self.db.begin().await.map_err(unavailable)?;
-        let me = media::standing(&tx, token).await?;
-        let own = account_tag(&tx, me).await?;
+        let (me, own, peer) = pair(&tx, token, conv).await?;
         let header = parsed.header();
         if header.from != own || header.ts.abs_diff(clock(&tx).await?) > CLOCK {
             return Err(Error::Rejected);
         }
-        let peer: Uuid = by_tag(&tx, super::send::partner(conv, &own)?)
-            .await?
-            .ok_or(Error::Rejected)?
-            .try_get("", "id")
-            .map_err(unavailable)?;
-        super::send::authorize(&tx, me, peer).await?;
         super::send::proven(&tx, me, &own, &parsed).await?;
         let sender = tx
             .query_one_raw(statement(
@@ -102,6 +95,18 @@ impl AccountStore {
         })
     }
 
+    /// The session's account and the friend it may call in this conversation:
+    /// checked as for a signal.
+    ///
+    /// # Errors
+    /// `Rejected` if it may not; storage failure.
+    pub async fn call_pair(&self, token: &Token, conv: &str) -> Result<[[u8; 16]; 2], Error> {
+        let tx = self.db.begin().await.map_err(unavailable)?;
+        let (me, _, peer) = pair(&tx, token, conv).await?;
+        tx.commit().await.map_err(unavailable)?;
+        Ok([me.into_bytes(), peer.into_bytes()])
+    }
+
     /// Whether the session's account has this device now.
     ///
     /// # Errors
@@ -115,6 +120,24 @@ impl AccountStore {
             Err(Error::Rejected)
         }
     }
+}
+
+/// The session's account with its tag, and the friend of this conversation: the
+/// session stands, and the two may call each other.
+async fn pair(
+    tx: &DatabaseTransaction,
+    token: &Token,
+    conv: &str,
+) -> Result<(Uuid, String, Uuid), Error> {
+    let me = media::standing(tx, token).await?;
+    let own = account_tag(tx, me).await?;
+    let peer: Uuid = by_tag(tx, super::send::partner(conv, &own)?)
+        .await?
+        .ok_or(Error::Rejected)?
+        .try_get("", "id")
+        .map_err(unavailable)?;
+    super::send::authorize(tx, me, peer).await?;
+    Ok((me, own, peer))
 }
 
 async fn devices(db: &impl ConnectionTrait, account: Uuid) -> Result<BTreeSet<String>, Error> {

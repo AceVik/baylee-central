@@ -154,6 +154,9 @@ struct Service {
     #[serde(default)]
     #[zeroize(skip)]
     chat_media: Option<super::ChatMedia>,
+    #[serde(default)]
+    #[zeroize(skip)]
+    call_relay: Option<super::CallRelay>,
     /// The browser's sign-in at a gateway (`docs/operations.md` §"The
     /// browser's sign-in at a gateway"); absent or false means off, and
     /// Central then refuses its requests as one that does not know them.
@@ -510,12 +513,14 @@ fn scoped(
                 ("legacy", settings.legacy.is_some()),
                 ("tower_origin", settings.tower_origin.is_some()),
                 ("official_address", settings.official_address.is_some()),
+                ("call_relay", settings.call_relay.is_some()),
             ],
         )
         .with_table_decks(on)
         .with_ranked_players_shown(settings.admin_ranked_players)
         .with_about_you(settings.about_you)
         .with_chat_media(settings.chat_media.as_ref().map(super::ChatMedia::setting))?
+        .with_call_relay(settings.call_relay.as_ref().map(super::CallRelay::setting))?
         .with_web_play(settings.web_play)
         .with_web_play_referrer(settings.web_play_referrer)
         .with_page(settings.page.as_ref().map(|page| page.origin.as_str()))?
@@ -770,6 +775,11 @@ fn configured(bytes: &[u8]) -> Result<(), ()> {
         if !root.is_absolute() || !limits.valid() {
             return Err(());
         }
+    }
+    if let Some(relay) = &settings.call_relay
+        && !relay.setting().valid()
+    {
+        return Err(());
     }
     settings.mcp.validate().map_err(|_| ())?;
     placed(&settings)?;
@@ -1242,6 +1252,28 @@ mod tests {
             r#","chat_media":{"limits":{"unknown":1}}"#,
         ] {
             assert!(configured(service(extra).as_bytes()).is_err());
+        }
+    }
+
+    #[test]
+    fn the_call_relay_needs_addresses_that_clients_can_reach() {
+        let off: Service = parse(service("").as_bytes()).unwrap();
+        assert!(off.call_relay.is_none());
+        for extra in [
+            r#","call_relay":{"listen":["203.0.113.7:3478","[2001:db8::7]:3478"]}"#,
+            r#","call_relay":{"listen":["0.0.0.0:3478"],"public":["203.0.113.7:3478"]}"#,
+        ] {
+            assert!(configured(service(extra).as_bytes()).is_ok(), "{extra}");
+        }
+        for extra in [
+            r#","call_relay":true"#,
+            r#","call_relay":{}"#,
+            r#","call_relay":{"listen":[]}"#,
+            r#","call_relay":{"listen":["relay.example.org:3478"]}"#,
+            r#","call_relay":{"listen":["0.0.0.0:3478"]}"#,
+            r#","call_relay":{"listen":["203.0.113.7:3478"],"port":1}"#,
+        ] {
+            assert!(configured(service(extra).as_bytes()).is_err(), "{extra}");
         }
     }
 

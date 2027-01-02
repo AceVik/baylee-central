@@ -226,6 +226,7 @@ impl Diagnostics {
                         | "opaque_setup"
                         | "token_keys"
                         | "official_address"
+                        | "call_relay"
                         | "browser"
                         | "page"
                         | "countries"

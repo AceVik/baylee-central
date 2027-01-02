@@ -397,6 +397,9 @@ pub(super) struct Live {
     state: Mutex<State>,
     /// Each account's turn while one is held or awaited ([`Live::turn`]).
     turns: Mutex<BTreeMap<[u8; 16], Arc<tokio::sync::Mutex<()>>>>,
+    /// The relay of calls, which hears of every session that ends as the
+    /// sockets do (`calls/relay.rs`).
+    relay: Arc<super::CallRelay>,
 }
 
 /// How long a choice's write may take before it counts as failed, and the
@@ -487,6 +490,10 @@ pub(super) struct Reading {
 }
 
 impl Live {
+    pub(super) const fn relay(&self) -> &Arc<super::CallRelay> {
+        &self.relay
+    }
+
     fn state(&self) -> std::sync::MutexGuard<'_, State> {
         // Nothing panics while the state is held; a poisoned one is still whole.
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
@@ -912,6 +919,7 @@ impl Live {
         if old_digest == &new_digest {
             return;
         }
+        self.relay.rotated(old_digest, new_digest);
         let mut guard = self.state();
         let state = &mut *guard;
         let Some(mut ids) = state.by_digest.remove(old_digest) else {
@@ -935,6 +943,7 @@ impl Live {
     /// The session `digest` ended: its sockets say `revoked`. A sign-out ends
     /// exactly the session that asked, so nothing need be read.
     pub(super) fn ended(&self, digest: &[u8; 32]) {
+        self.relay.ended(|session| session == digest);
         let mut state = self.state();
         state.ends += 1;
         if let Some(ids) = state.by_digest.get(digest).cloned() {
@@ -950,6 +959,7 @@ impl Live {
     /// it), and every account whose friends it was forgets it and is told its
     /// contacts changed.
     pub(super) fn deleted(&self, account: &[u8; 16]) {
+        self.relay.deleted(account);
         let mut state = self.state();
         state.raise(account, news::CHECK);
         for follower in state.followers(account) {
@@ -987,20 +997,21 @@ impl Live {
         self.state().ends
     }
 
-    /// The session digests of every socket, each once: what the periodic
-    /// check asks the store about.
+    /// The session digests of every socket and of every place at the call
+    /// relay, each once: what the periodic check asks the store about.
     pub(super) fn digests(&self) -> BTreeSet<[u8; 32]> {
-        self.state()
-            .sockets
-            .values()
-            .map(|socket| socket.digest)
-            .collect()
+        let mut digests = self.relay.sessions(None);
+        let state = self.state();
+        digests.extend(state.sockets.values().map(|socket| socket.digest));
+        digests
     }
 
     /// The store's answer about `asked`: the sockets whose session is not
     /// among `standing` say `revoked`. A socket that opened since the
     /// question was asked is not judged by it.
     pub(super) fn checked(&self, asked: &BTreeSet<[u8; 32]>, standing: &BTreeSet<[u8; 32]>) {
+        self.relay
+            .ended(|session| asked.contains(session) && !standing.contains(session));
         let state = self.state();
         for socket in state.sockets.values() {
             if asked.contains(&socket.digest) && !standing.contains(&socket.digest) {
@@ -1452,23 +1463,14 @@ impl super::IdentityService {
 
     /// The periodic check of every socket's session: one statement for all of
     /// them, however many there are; the sockets whose session no longer
-    /// stands say `revoked`. It catches what ended a session without passing
-    /// this service: its expiry, and the operator's tools.
+    /// stands say `revoked`, and its places at the call relay end. It catches
+    /// what ended a session without passing this service: its expiry, and the
+    /// operator's tools.
     ///
     /// # Errors
     /// `Unavailable` when the store cannot say; nothing is revoked then.
     pub async fn check_listeners(&self) -> Result<(), Error> {
-        let asked = self.live.digests();
-        if asked.is_empty() {
-            return Ok(());
-        }
-        let named: Vec<[u8; 32]> = asked.iter().copied().collect();
-        let mut standing = BTreeSet::new();
-        for chunk in named.chunks(central_postgres::LIVE_CHECK) {
-            standing.extend(self.store.live_sessions(chunk).await?);
-        }
-        self.live.checked(&asked, &standing);
-        Ok(())
+        check(&self.live, &self.store, self.live.digests()).await
     }
 
     /// The periodic check failed too often in a row: every socket closes
@@ -1637,7 +1639,34 @@ impl super::IdentityService {
     /// sockets ask the store.
     pub(super) fn sessions_changed(&self, account: &[u8; 16]) {
         self.live.raise(account, news::CHECK);
+        let asked = self.live.relay().sessions(Some(account));
+        if !asked.is_empty()
+            && let Ok(runtime) = tokio::runtime::Handle::try_current()
+        {
+            // A call has no socket that asks for itself. If this fails, the
+            // periodic check asks again.
+            let (live, store) = (Arc::clone(&self.live), self.store.clone());
+            runtime.spawn(async move { check(&live, &store, asked).await });
+        }
     }
+}
+
+/// Ends what belongs to those of the sessions `asked` that stand no more.
+async fn check(
+    live: &Live,
+    store: &central_postgres::AccountStore,
+    asked: BTreeSet<[u8; 32]>,
+) -> Result<(), Error> {
+    if asked.is_empty() {
+        return Ok(());
+    }
+    let named: Vec<[u8; 32]> = asked.iter().copied().collect();
+    let mut standing = BTreeSet::new();
+    for chunk in named.chunks(central_postgres::LIVE_CHECK) {
+        standing.extend(store.live_sessions(chunk).await?);
+    }
+    live.checked(&asked, &standing);
+    Ok(())
 }
 
 #[cfg(test)]

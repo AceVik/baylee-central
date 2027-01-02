@@ -16,6 +16,7 @@
 | Download limits | Account, window start, count and bytes in memory | One-hour windows, no file IDs. |
 | Chat report limits | Account filing times and daily byte sums, separate from the report | Filing times for 24 hours. Sums for today and 1,095 prior UTC days. Both end with account deletion. A duplicate check with the original lasts until its removal. |
 | [Chat report](../operations/reports.md#private-chat-reports) | Note, link to original until withdrawal, optional opened copy | Session digest for a pending part for up to one hour. Administrator review. Copy purged with report. No training. |
+| [Relayed calls](../accounts/calls.md#the-relay) | The two accounts, session digests, call ID, each side's address and time of its last hello, in memory | Until the side's place ends, at the latest a minute after its last hello. Sealed packets wait in memory only to be passed on. Nothing stored, logged or counted. No training. |
 | Private ciphertext | Decks, replays, settings, history | Account/device authorization, retention and deletion |
 | Personal metadata | Account, contact edges, devices, IP/security logs | Purpose and legal basis, restricted access and bounded retention |
 | [About you](../accounts/about-you.md) | Voluntary answers, registration and sign-in context, client report, UTC days | Account holder and administrators only. No training. Restrict birth date to individual views and words to those views and the owner's download. Keep days for 400 days at most and remove all rows with the account. |
