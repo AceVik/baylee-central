@@ -224,6 +224,7 @@ impl IdentityService {
                     signals: self.calls().take(&device, after, Instant::now()),
                 }
             }
+            CallRequest::Relay { .. } => CallResponse::Relay { place: None },
         };
         Ok(Response::Call { response })
     }

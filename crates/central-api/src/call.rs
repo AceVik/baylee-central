@@ -7,6 +7,8 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 
+pub mod relay;
+
 /// The header's kind of a signal, as `text` is a message's.
 pub const KIND: &str = "call";
 /// How long a signal waits for the device it is for.
@@ -35,6 +37,34 @@ pub enum CallRequest {
         /// The number of the last signal it has; those up to it are dropped.
         after: u64,
     },
+    /// Ask for this side's place at the relay, for a call whose two ends do
+    /// not reach each other. A later request for the same call gives a new
+    /// place and ends the earlier one's.
+    Relay {
+        /// Their conversation, as in the signed header.
+        conv: String,
+        /// The call's `UUIDv7`, the same for both sides; see [`call_id`].
+        call: String,
+    },
+}
+
+/// The bytes of a call's `UUIDv7`; none for any but its one usual spelling,
+/// so that both sides name the same call.
+#[must_use]
+pub fn call_id(text: &str) -> Option<[u8; 16]> {
+    let dash = |at: usize| matches!(at, 8 | 13 | 18 | 23);
+    let spelt = text.len() == 36
+        && text.bytes().enumerate().all(|(at, byte)| match byte {
+            b'-' => dash(at),
+            b'0'..=b'9' | b'a'..=b'f' => !dash(at),
+            _ => false,
+        });
+    if !spelt {
+        return None;
+    }
+    let id = u128::from_str_radix(&text.replace('-', ""), 16).ok()?;
+    let id = id.to_be_bytes();
+    (id[6] >> 4 == 7 && id[8] >> 6 == 2).then_some(id)
 }
 
 /// What Central answers.
@@ -47,6 +77,11 @@ pub enum CallResponse {
     Signals {
         /// At most [`WAITING`].
         signals: Vec<Signal>,
+    },
+    /// Answers [`CallRequest::Relay`].
+    Relay {
+        /// None if this Central has no relay.
+        place: Option<relay::Place>,
     },
 }
 
@@ -77,5 +112,31 @@ mod tests {
         assert!(crate::decode::<CallRequest>(more).is_err());
         let sent = crate::encode(&CallResponse::Sent {}).unwrap();
         assert_eq!(sent, br#"{"kind":"sent"}"#);
+        let text = br#"{"operation":"relay","conv":"dm:0001:0002","call":"x"}"#;
+        let read: CallRequest = crate::decode(text).unwrap();
+        assert_eq!(crate::encode(&read).unwrap(), text);
+        let none = crate::encode(&CallResponse::Relay { place: None }).unwrap();
+        assert_eq!(none, br#"{"kind":"relay","place":null}"#);
+    }
+
+    #[test]
+    fn a_call_has_one_spelling() {
+        let id = call_id("019a3d70-0000-7000-8000-00000000ca11").unwrap();
+        assert_eq!(id[..4], [0x01, 0x9a, 0x3d, 0x70]);
+        assert_eq!(id[14..], [0xca, 0x11]);
+        for wrong in [
+            "",
+            "019a3d70-0000-7000-8000-00000000ca1",
+            "019a3d70-0000-7000-8000-00000000CA11",
+            "019a3d70-0000-4000-8000-00000000ca11",
+            "019a3d70-0000-7000-c000-00000000ca11",
+            "019a3d7000000-7000-8000-00000000ca11",
+            "019a3d70-0000-7000-8000-0000000-ca11",
+            "+19a3d70-0000-7000-8000-00000000ca11",
+            "{19a3d70-0000-7000-8000-00000000ca1}",
+            "019a3d70-0000-7000-8000-0000000\u{e9}a11",
+        ] {
+            assert_eq!(call_id(wrong), None, "{wrong}");
+        }
     }
 }

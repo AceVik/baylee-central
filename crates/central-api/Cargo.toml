@@ -18,4 +18,7 @@ url = "=2.5.9"
 sha2 = { version = "=0.11.3", default-features = false }
 zeroize = { version = "=1.9.2", features = ["alloc", "derive"] }
 getrandom = "=0.4.4"
+# A call's relay knows its two sides by their MACs (`src/call/relay.rs`), the
+# release `central-crypto` uses.
+hmac = { version = "=0.13.0", default-features = false, features = ["zeroize"] }
 
