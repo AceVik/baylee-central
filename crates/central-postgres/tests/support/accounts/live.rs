@@ -65,6 +65,17 @@ fn registration(key: &DeviceSecrets, tag: u32) -> DeviceRegistration {
 
 /// A message from `from` in `conv`, wrapped for each of `to`.
 fn sealed(from: &DeviceSecrets, to: &[&DeviceSecrets], tag: u32, id: u32, conv: &str) -> Sealed {
+    sealed_as("text", from, to, tag, id, conv)
+}
+
+fn sealed_as(
+    kind: &str,
+    from: &DeviceSecrets,
+    to: &[&DeviceSecrets],
+    tag: u32,
+    id: u32,
+    conv: &str,
+) -> Sealed {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
@@ -76,7 +87,7 @@ fn sealed(from: &DeviceSecrets, to: &[&DeviceSecrets], tag: u32, id: u32, conv: 
         from: format!("{tag:04x}"),
         dev: from.device_id().into(),
         ts: u64::try_from(now).unwrap(),
-        kind: "text".into(),
+        kind: kind.into(),
     };
     let hdr = central_api::encode(&header).unwrap();
     let recipients: Vec<Recipient> = to
@@ -147,6 +158,61 @@ pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, key
     let keys = messages(store, [ai, bi, ci], [&a, &b, &c]).await;
     groups(store, [ai, bi, ci], [&a, &b, &c], &keys).await;
     choices(store, operator, [ai, bi], [&a, &b]).await;
+    calls(store, [ai, bi], [&a, &b, &c], &keys).await;
+}
+
+/// A call's signal goes to a friend's devices and to nobody else; A and B are
+/// friends here, and C has blocked A.
+async fn calls(
+    store: &AccountStore,
+    [ai, bi]: [Identity; 2],
+    [a, b, c]: [&Token; 3],
+    [ak, bk, ck]: &[DeviceSecrets; 3],
+) {
+    let [at, bt, ct] = TAGS;
+    let conv = format!("dm:{at:04x}:{bt:04x}");
+    let call = |to: &[&DeviceSecrets]| sealed_as("call", ak, to, at, 11, &conv);
+    let sent = store.call_signal(a, &conv, call(&[bk])).await.unwrap();
+    assert_eq!((sent.from, sent.to), (ai.account, bi.account));
+    let [(device, signal)] = &sent.signals[..] else {
+        panic!("one device, one signal");
+    };
+    assert_eq!(device, bk.device_id());
+    assert_eq!(signal.sender.tag, at);
+    assert_eq!(signal.device.id, ak.device_id());
+    assert_eq!(signal.sealed.wraps.len(), 1);
+    assert_eq!(signal.sealed.wraps[0].device, *device);
+    // nothing of it is a message, before or after
+    let refused = async |token, conv: &str, sealed| {
+        let answer = store.call_signal(token, conv, sealed).await;
+        answer.err().expect("refused")
+    };
+    // devices that are not the friend's, twice the same, none
+    assert_eq!(refused(a, &conv, call(&[ak, bk])).await, Error::Conflict);
+    assert_eq!(refused(a, &conv, call(&[ck])).await, Error::Conflict);
+    assert_eq!(refused(a, &conv, call(&[])).await, Error::Rejected);
+    let mut twice = call(&[bk]);
+    twice.wraps.push(twice.wraps[0].clone());
+    assert_eq!(refused(a, &conv, twice).await, Error::Rejected);
+    // a message is no signal, and somebody else's signal is not one's own
+    let text = sealed(ak, &[bk], at, 12, &conv);
+    assert_eq!(refused(a, &conv, text).await, Error::Rejected);
+    assert_eq!(refused(b, &conv, call(&[bk])).await, Error::Rejected);
+    let mut changed = call(&[bk]);
+    changed.ct = call(&[bk]).ct.chars().rev().collect();
+    assert_eq!(refused(a, &conv, changed).await, Error::Rejected);
+    // whoever is no friend, or blocked, reaches nobody
+    let other = format!("dm:{at:04x}:{ct:04x}");
+    let signal = sealed_as("call", ak, &[ck], at, 13, &other);
+    assert_eq!(refused(a, &other, signal).await, Error::Rejected);
+    let signal = sealed_as("call", ck, &[ak], ct, 14, &other);
+    assert_eq!(refused(c, &other, signal).await, Error::Rejected);
+    // and only the account's own device is asked for
+    assert_eq!(store.call_device(b, bk.device_id()).await, Ok(()));
+    assert_eq!(
+        store.call_device(b, ak.device_id()).await,
+        Err(Error::Rejected)
+    );
 }
 
 /// What the native session's status says the account chose.

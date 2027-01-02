@@ -1076,6 +1076,11 @@ pub enum Request {
         /// One native request.
         request: crate::chat_media::Request,
     },
+    /// What two contacts' programs tell each other about a call.
+    Call {
+        /// One native request.
+        request: crate::call::CallRequest,
+    },
 }
 
 /// What a reset does with the account's encrypted data.
@@ -1902,6 +1907,11 @@ pub enum Response {
         /// One native answer.
         answer: crate::chat_media::Answer,
     },
+    /// What waits of a call.
+    Call {
+        /// One native answer.
+        response: crate::call::CallResponse,
+    },
 }
 
 impl Response {
@@ -1909,6 +1919,7 @@ impl Response {
     /// fill-in time), for a caller of protocol 2, whose types refuse a field
     /// they do not know. Every answer is named, so a new one does not compile
     /// until it is decided here.
+    #[expect(clippy::too_many_lines, reason = "one line for every answer")]
     pub fn omit_ai(&mut self) {
         match self {
             Self::Ranked { response } => response.omit_ai(),
@@ -1928,6 +1939,7 @@ impl Response {
             | Self::ChallengeHost { .. }
             | Self::Notifications { .. }
             | Self::ChatMedia { .. }
+            | Self::Call { .. }
             | Self::Social { .. }
             | Self::Email { .. }
             | Self::SessionStatus { .. }

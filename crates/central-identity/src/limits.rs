@@ -397,6 +397,7 @@ fn tells(request: &Request) -> Tells {
         | Request::SendRecoveryBackupMail { .. }
         | Request::TermsStatus
         | Request::ChatMedia { .. }
+        | Request::Call { .. }
         | Request::Social { .. }
         | Request::Notifications { .. }
         | Request::CreateObject

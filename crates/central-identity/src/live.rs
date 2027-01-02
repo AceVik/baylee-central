@@ -150,6 +150,8 @@ pub mod news {
     /// What the socket says can no longer be kept true (its friends could not
     /// be read again): close without `revoked`, so that the client dials anew.
     pub const STALE: u8 = 32;
+    /// A signal of a call waits for one of the account's devices: say `call`.
+    pub const CALL: u8 = 64;
 }
 
 /// One socket's doorbell: the bits it is to act on, and a wake-up.

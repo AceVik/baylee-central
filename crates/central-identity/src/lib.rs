@@ -59,6 +59,7 @@ pub use assistant::{
     Absent as NoAssistant, Configuration as AssistantConfiguration, Desk as AssistantDesk,
 };
 pub use diagnostics::ServiceEvent;
+mod calls;
 mod challenge;
 mod challenges;
 mod chat_counts;
@@ -327,6 +328,7 @@ pub fn browser_operation(request: &Request) -> bool {
         | Request::GatewayToken { .. }
         // an administrator's questions from the game client: the website has its own
         | Request::ChatMedia { .. }
+        | Request::Call { .. }
         | Request::AdminClient { .. } | Request::ClientInfo { .. }
         // an administrator's act at a gateway is the game client's alone
         | Request::GatewayActToken { .. }
@@ -541,6 +543,7 @@ pub struct IdentityService {
     diagnostics: diagnostics::Diagnostics,
     active: Mutex<(u64, std::collections::BTreeSet<[u8; 32]>)>,
     chat_counts: Mutex<chat_counts::ChatCounts>,
+    calls: Mutex<calls::Calls>,
     /// The public figures' number of accounts and when it was counted
     /// ([`gateways::FIGURES_SECONDS`]); one value, whoever asks.
     accounts: Mutex<gateways::Counted<central_api::gateway::PublicPopulation>>,
@@ -636,6 +639,7 @@ impl IdentityService {
             diagnostics: diagnostics::Diagnostics::new(),
             active: Mutex::default(),
             chat_counts: Mutex::default(),
+            calls: Mutex::default(),
             accounts: Mutex::default(),
             workers: Arc::new(Semaphore::new(4)),
             ranked_visits: Semaphore::new(2),

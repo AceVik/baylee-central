@@ -85,6 +85,7 @@ pub(super) fn needs_acceptance(request: &Request) -> bool {
                 | central_api::notifications::NotificationRequest::Set { enabled: true, .. }
         }
         | Request::ChatMedia { .. }
+        | Request::Call { .. }
         | Request::Social { .. }
             | Request::Advent { .. }
             | Request::Assistant { .. }

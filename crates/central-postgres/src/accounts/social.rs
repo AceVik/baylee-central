@@ -5,7 +5,7 @@ use sea_orm::{ConnectionTrait, QueryResult, TransactionTrait, prelude::Uuid};
 
 mod cards;
 mod chat;
-pub use chat::CHAT_SENDER_SHARE;
+pub use chat::{CHAT_SENDER_SHARE, CallSignal};
 mod contacts;
 pub(super) mod groups;
 pub(super) mod invites;
