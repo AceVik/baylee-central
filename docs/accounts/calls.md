@@ -51,13 +51,14 @@ connection changes.
 
 Nothing is stored or logged. A signal waits in memory until its device says
 that it has it, for 45 seconds at most. A restart of Central loses the signals
-on their way; the two programs send theirs again or give the call up.
+on their way; the two programs send theirs again or give the call up. When a
+friendship ends, by a block or otherwise, what waits between the two is dropped.
 
 | limit | value |
 | --- | --- |
 | a signal waits | 45 seconds |
 | signals for one device | 32, of which one sender's take half; that sender's oldest gives way |
-| signals for everybody | 4,096 |
+| signals for everybody | 4,096; whoever has the most waiting loses their oldest |
 | signals an account sends | 120 a minute |
 
 Code: `crates/central-identity/src/calls.rs` (what waits) and

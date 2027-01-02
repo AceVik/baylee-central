@@ -150,6 +150,8 @@ pub(super) fn run(http: &Http, home: &Browser, cookie: &Token, [a, b, c]: [&mut 
     assert_eq!(take(http, b, &devices[1], 0).len(), 16);
     b.contact(http, a, ContactAction::Remove);
     assert_eq!(a.ask(http, &send("ring")).err(), Some(Error::Rejected));
+    // and what still waited is gone with the friendship
+    assert!(take(http, b, &devices[1], 0).is_empty());
     let ended = BTreeSet::from([super::SOCIAL.to_owned(), super::presence(&[])]);
     assert_eq!(alice.texts(2), ended);
     assert_eq!(bob.texts(2), ended);

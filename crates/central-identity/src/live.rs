@@ -1606,6 +1606,9 @@ impl super::IdentityService {
     }
 
     fn spawn_readings(&self, pair: Option<([u8; 16], [u8; 16])>) {
+        if let Some((one, other)) = pair {
+            self.part_calls(one, other);
+        }
         let readings: Vec<Pending> = pair
             .into_iter()
             .flat_map(|(one, other)| [one, other])
