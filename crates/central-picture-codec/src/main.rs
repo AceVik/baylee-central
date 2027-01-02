@@ -22,7 +22,7 @@
 
 mod advent;
 
-use central_picture_codec::{Encoder, Ffmpeg, Found, Refusal, convert_with};
+use central_picture_codec::{Encoder, Ffmpeg, Found, Purpose, Refusal, convert_with, whole};
 use std::io::Write;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
@@ -125,16 +125,21 @@ fn main() -> ExitCode {
     // file, is printed nowhere.
     std::panic::set_hook(Box::new(|_| {}));
     let mut input = std::io::stdin().lock();
-    let result = central_picture::read_request(&mut input).and_then(|(format, bytes)| {
+    let result = central_picture::read_request(&mut input).and_then(|(purpose, format, bytes)| {
         let ffmpeg = options.ffmpeg.map(|f| f.until(started + ANSWER_BY));
         std::thread::Builder::new()
             .stack_size(STACK)
-            .spawn(move || convert_with(format, &bytes, ffmpeg.as_ref()))
+            .spawn(move || match purpose {
+                Purpose::Profile => {
+                    central_picture::answer(&convert_with(format, &bytes, ffmpeg.as_ref()))
+                }
+                Purpose::Whole => central_picture::whole(&whole(format, &bytes)),
+            })
             .map_err(|_| Refusal::Failed)?
             .join()
-            .unwrap_or(Err(Refusal::Malformed))
+            .map_err(|_| Refusal::Malformed)
     });
-    let answer = central_picture::answer(&result);
+    let answer = result.unwrap_or_else(|refusal| central_picture::answer(&Err(refusal)));
     let mut output = std::io::stdout().lock();
     if output
         .write_all(&answer)

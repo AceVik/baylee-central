@@ -2,8 +2,8 @@
 //! Worker`): a fresh process per picture, the same refusals as the codec,
 //! the digest computed by the client, and a broken request refused.
 use crate::formats::samples;
-use crate::support::{gif_of, timed};
-use central_picture::{Format, Refusal, Worker};
+use crate::support::{decode_png, gif_of, quadrant, timed, webp_of};
+use central_picture::{Format, MAX_WHOLE, Purpose, Refusal, WHOLE_SIDE, Worker};
 use std::io::Write;
 use std::process::{Command, Stdio};
 
@@ -72,7 +72,7 @@ fn raw(request: &[u8]) -> (Vec<u8>, bool) {
 
 #[test]
 fn a_broken_request_is_answered_with_a_refusal_and_nothing_else() {
-    let good = central_picture::request(Format::Gif, &gif_of(32, 32, 1)).unwrap();
+    let good = central_picture::request(Purpose::Profile, Format::Gif, &gif_of(32, 32, 1)).unwrap();
     let (answer, ok) = raw(&good);
     assert!(ok);
     assert!(matches!(central_picture::read_answer(&answer), Some(Ok(_))));
@@ -88,11 +88,74 @@ fn a_broken_request_is_answered_with_a_refusal_and_nothing_else() {
         assert_eq!(central_picture::read_answer(&answer), Some(Err(refusal)));
     }
     // a body of another format than declared is refused by the worker too
-    let declared_png = central_picture::request(Format::Png, &gif_of(32, 32, 1)).unwrap();
+    let declared_png =
+        central_picture::request(Purpose::Profile, Format::Png, &gif_of(32, 32, 1)).unwrap();
     assert_eq!(
         central_picture::read_answer(&raw(&declared_png).0),
         Some(Err(Refusal::WrongType))
     );
+}
+
+#[test]
+fn a_reported_picture_keeps_its_edges_and_its_shape() {
+    // Only the first column and the last line are not blue.
+    let edged = |x: u32, y: u32| match (x, y) {
+        (0, _) => [255, 0, 0, 255],
+        (_, 89) => [0, 255, 0, 255],
+        _ => [0, 0, 255, 255],
+    };
+    let png = worker()
+        .whole(Format::Webp, &webp_of(320, 90, edged))
+        .unwrap();
+    let (wide, high, rgba) = decode_png(&png);
+    assert_eq!((wide, high), (320, 90));
+    for (at, pixel) in rgba.as_chunks::<4>().0.iter().enumerate() {
+        let at = u32::try_from(at).unwrap();
+        assert_eq!(*pixel, edged(at % 320, at / 320), "{at}");
+    }
+    // A longer one becomes as long as it may be, in the same shape.
+    let long = webp_of(4_096, 1_024, quadrant(4_096, 1_024));
+    let (wide, high, rgba) = decode_png(&worker().whole(Format::Webp, &long).unwrap());
+    assert_eq!((wide, high), (WHOLE_SIDE, 512));
+    assert_eq!(rgba[..4], [255, 0, 0, 255]);
+    assert_eq!(rgba[rgba.len() - 4..], [0, 0, 255, 255]);
+    // Noise does not fit at that size: smaller, and still all of it.
+    let noise = webp_of(2_048, 1_024, |x, y| {
+        let n = x
+            .wrapping_mul(0x9e37_79b1)
+            .wrapping_add(y.wrapping_mul(0x85eb_ca77));
+        let n = (n ^ (n >> 15)).wrapping_mul(0x2c1b_3c6d);
+        let [r, g, b, _] = (n ^ (n >> 12)).to_le_bytes();
+        [r, g, b, 255]
+    });
+    let png = worker().whole(Format::Webp, &noise).unwrap();
+    let (wide, high, _) = decode_png(&png);
+    assert!(png.len() <= MAX_WHOLE && wide < 2_048 && wide == high * 2);
+}
+
+#[test]
+fn what_moves_or_is_drawn_is_no_picture_of_a_report() {
+    for (format, bytes) in [
+        (Format::Gif, gif_of(32, 32, 3)),
+        (
+            Format::Svg,
+            b"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'/>".to_vec(),
+        ),
+    ] {
+        assert_eq!(
+            worker().whole(format, &bytes),
+            Err(Refusal::Unsupported),
+            "{format:?}"
+        );
+    }
+    // Neither answer passes for the other.
+    let gif = gif_of(32, 32, 1);
+    let asked = |purpose| raw(&central_picture::request(purpose, Format::Gif, &gif).unwrap()).0;
+    let (square, whole) = (asked(Purpose::Profile), asked(Purpose::Whole));
+    assert!(matches!(central_picture::read_answer(&square), Some(Ok(_))));
+    assert!(matches!(central_picture::read_whole(&whole), Some(Ok(_))));
+    assert_eq!(central_picture::read_answer(&whole), None);
+    assert_eq!(central_picture::read_whole(&square), None);
 }
 
 #[test]

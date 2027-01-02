@@ -37,7 +37,7 @@ the ciphertext, including any nonce and authentication overhead.
 | 69 | declared length | Ciphertext |
 
 The default maximum sealed lengths are 8 MiB for pictures, 2 MiB for
-voice and 16 MiB for video. Leave room for padding and overhead. The sender must
+voice and 64 MiB for video. Leave room for padding and overhead. The sender must
 have an accepted contact or belong to a personal group. No recipient is
 named. A successful response is HTTP 200 with JSON `Stored`. Expiry is
 Unix time in seconds. Publish the message only after this response.
@@ -184,5 +184,7 @@ native session and the same PUT route with Content-Type
 the 16 raw bytes of the returned **report** ID. Content-Length includes
 the prefix. The report's client attachment limit is 4 MiB. A part can be
 stored once, with success 204. A failed part leaves the report in place.
-Pictures must be PNG, JPEG or WebP. The [desk](../operations/reports.md#private-chat-reports)
-shows the bounded rendition only on request. Voice and video are downloads.
+Pictures must be PNG, JPEG or WebP and stand still. For a video send one
+such picture, a sheet of its stills: nobody at the desk opens the video
+itself. The [desk](../operations/reports.md#private-chat-reports) shows
+the bounded rendition only on request. A recording is a download.

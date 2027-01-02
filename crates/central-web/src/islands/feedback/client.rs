@@ -149,13 +149,18 @@ const PNG: [u8; 8] = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 #[must_use]
 pub fn screenshot(client: &Map<String, Value>) -> Option<Screenshot> {
     let b64 = part(client, "screenshot")?.get("png_base64")?.as_str()?;
-    let png = super::super::b64::decode_standard(b64)?;
+    shown(super::super::b64::decode_standard(b64)?, MAX_SHOT_SIDE)
+}
+
+/// `png`, when it is one whose sides are 1 to `most`.
+#[must_use]
+pub fn shown(png: Vec<u8>, most: u32) -> Option<Screenshot> {
     if png.len() < 24 || png[..8] != PNG || &png[12..16] != b"IHDR" {
         return None;
     }
     let side = |at: usize| u32::from_be_bytes([png[at], png[at + 1], png[at + 2], png[at + 3]]);
     let (width, height) = (side(16), side(20));
-    let fits = |n: u32| (1..=MAX_SHOT_SIDE).contains(&n);
+    let fits = |n: u32| (1..=most).contains(&n);
     (fits(width) && fits(height)).then_some(Screenshot { png, width, height })
 }
 

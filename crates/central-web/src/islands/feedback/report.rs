@@ -504,7 +504,7 @@ where
         let label = match kind {
             Kind::Picture => words::media_show(lang),
             Kind::Voice => words::media_save_voice(lang),
-            Kind::Video => words::media_save_video(lang),
+            Kind::Video => words::media_show_video(lang),
         };
         view! {
             <button type="button" class="button button-ghost" disabled=move || busy.get()
@@ -536,32 +536,31 @@ fn media_view(
     kind: Option<central_api::chat_media::Kind>,
     live: bool,
 ) -> impl IntoView + use<> {
-    use central_api::chat_media::Kind;
+    use central_api::chat_media::{Kind, MAX_SHOWN, SHOWN_SIDE};
     let r = *r;
     let lang = r.c.lang;
-    let picture = RwSignal::new(None::<Vec<u8>>);
+    let picture = RwSignal::new(None::<client::Screenshot>);
     let read = move |kind| {
         r.busy.set(true);
         leptos::task::spawn_local(async move {
-            let (part, max) = if kind == Kind::Picture {
-                ("picture", 327_680)
-            } else {
+            // A video comes as a sheet of its pictures.
+            let (part, max) = if kind == Kind::Voice {
                 ("file", 4_194_304)
+            } else {
+                ("picture", MAX_SHOWN as usize)
             };
             match api::part(r.id, part, max).await {
-                Ok(data) if kind == Kind::Picture => {
-                    let _ = picture.try_set(Some(data.bytes));
-                }
-                Ok(data) => {
-                    let name = if kind == Kind::Voice {
-                        "voice.bin"
-                    } else {
-                        "video.bin"
-                    };
-                    if !browser::save(name, &data.bytes, "application/octet-stream") {
+                Ok(data) if kind == Kind::Voice => {
+                    if !browser::save("voice.bin", &data.bytes, "application/octet-stream") {
                         r.c.notices.fail(words::fb_err_client_shape(lang));
                     }
                 }
+                Ok(data) => match client::shown(data.bytes, SHOWN_SIDE) {
+                    Some(shot) => {
+                        let _ = picture.try_set(Some(shot));
+                    }
+                    None => r.c.notices.fail(words::fb_err_client_shape(lang)),
+                },
                 Err(PartFailure::Central(failure)) => r.failed(failure).await,
                 Err(PartFailure::Shape) => r.c.notices.fail(words::fb_err_client_shape(lang)),
             }
@@ -584,7 +583,7 @@ fn media_view(
         view! {
             <p>{words::media_source(lang)}</p>
             {media_buttons(lang,kind,live,r.busy,read,withdraw)}
-            {move || picture.get().map(|png| shot_view(&r,client::Screenshot{png,width:256,height:256}))}
+            {move || picture.get().map(|shot| shot_view(&r, shot))}
         },
     )
 }
@@ -594,7 +593,7 @@ fn chat_media_report_seed() {
     use central_api::admin::AdminAnswer;
     let replies: Vec<AdminAnswer> =
         central_api::decode(include_bytes!("../../../browser/e2e-site/chat-media.json")).unwrap();
-    let expected = ["Show picture", "Save recording", "Save video", ""];
+    let expected = ["Show picture", "Save recording", "Show video stills", ""];
     assert_eq!(replies.len(), expected.len() + 1);
     for (reply, label) in replies.into_iter().skip(1).zip(expected) {
         let AdminAnswer::MediaReport { evidence, live } = reply else {

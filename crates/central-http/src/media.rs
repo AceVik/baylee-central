@@ -396,9 +396,7 @@ mod tests {
             let headers = answer.headers();
             assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
             assert_eq!(headers[header::CACHE_CONTROL], "no-store");
-            if kind == Kind::Picture {
-                assert_eq!(headers[header::CONTENT_TYPE], "image/png");
-            } else {
+            if kind == Kind::Voice {
                 assert_eq!(headers[header::CONTENT_TYPE], "application/octet-stream");
                 assert!(
                     headers[header::CONTENT_DISPOSITION]
@@ -406,6 +404,8 @@ mod tests {
                         .unwrap()
                         .starts_with("attachment;")
                 );
+            } else {
+                assert_eq!(headers[header::CONTENT_TYPE], "image/png");
             }
         }
     }

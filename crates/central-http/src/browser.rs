@@ -640,9 +640,9 @@ async fn report_part<A: Accounts>(
 pub(super) fn evidence_response(kind: central_api::chat_media::Kind, data: Vec<u8>) -> Response {
     use central_api::chat_media::Kind;
     let (mime, disposition) = match kind {
-        Kind::Picture => ("image/png", "inline"),
+        // A video's copy is a sheet of its pictures.
+        Kind::Picture | Kind::Video => ("image/png", "inline"),
         Kind::Voice => ("application/octet-stream", "attachment; filename=voice.bin"),
-        Kind::Video => ("application/octet-stream", "attachment; filename=video.bin"),
     };
     (
         [

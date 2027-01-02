@@ -278,6 +278,26 @@ fn lookups(
     assert_eq!(away, 503);
 }
 
+/// Only a recording's copy is kept as it comes.
+fn recording(http: &Http, [sender, reader]: [&SignedToken; 2], seq: u64) {
+    let secret = Token::generate().unwrap();
+    let file = Upload {
+        kind: Kind::Voice,
+        bytes: 1024,
+        sha256: central_api::legacy::source_digest(&[0; 1024]),
+        access: secret.digest(),
+    };
+    let body = [file.prefix().as_slice(), &[0; 1024]].concat();
+    let (status, body) = raw(http, sender, "PUT /v1/chat-media/upload", &body);
+    assert_eq!(status, 200);
+    let Stored { id, .. } = central_api::decode(&body).unwrap();
+    evidence(http, [sender, reader], seq, id, &secret);
+    let delete = Request::ChatMedia {
+        request: api::Request::Delete { id },
+    };
+    http.exchange(&delete, Some(sender.into())).unwrap();
+}
+
 pub(crate) fn run(
     http: &Http,
     bridge: &Token,
@@ -327,7 +347,7 @@ pub(crate) fn run(
     let Stored { id, .. } = central_api::decode(&body).unwrap();
     downloads(http, &b, id, &secret, &bytes);
     let seq = runtime.block_on(delivery(operator));
-    evidence(http, [&a, &b], seq, id, &secret);
+    recording(http, [&a, &b], seq);
     let list = || {
         http.exchange(
             &Request::ChatMedia {

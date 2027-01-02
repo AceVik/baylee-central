@@ -4,7 +4,10 @@
 //! request, nothing else, and [`TIME`] to answer; a worker that takes longer,
 //! answers more than [`MAX_ANSWER`] or anything malformed is ended and the
 //! picture is refused. Blocking: the service calls it on a blocking thread.
-use super::{Format, MAX_ANSWER, Motion, Output, Refusal, protocol};
+use super::{
+    Format, MAX_ANSWER, Motion, Output, Purpose, Refusal,
+    protocol::{self, MAX_WHOLE_ANSWER},
+};
 use std::{
     ffi::OsString,
     io::{Read, Write},
@@ -95,17 +98,7 @@ impl Worker {
     /// of time, or answered anything but one well-formed frame whose
     /// pictures pass [`crate::png_master`] and [`crate::avif_framing`].
     pub fn convert(&self, format: Format, bytes: &[u8]) -> Result<Converted, Refusal> {
-        match Format::sniff(bytes) {
-            Some(found) if found == format => {}
-            Some(_) => return Err(Refusal::WrongType),
-            None => return Err(Refusal::Unsupported),
-        }
-        let request = protocol::request(format, bytes)?;
-        let raw = match &self.0 {
-            Kind::Program { program, args } => run_program(program, args, request)?,
-            #[cfg(unix)]
-            Kind::Socket(path) => run_socket(path, &request)?,
-        };
+        let raw = self.ask(Purpose::Profile, format, bytes, MAX_ANSWER)?;
         let Output { avif, png, motion } = protocol::read_answer(&raw).ok_or(Refusal::Failed)??;
         if !crate::png_master(&png) || !crate::avif_framing(&avif) {
             return Err(Refusal::Failed);
@@ -127,12 +120,53 @@ impl Worker {
             sha256,
         })
     }
+
+    /// All of the picture in `bytes`, declared as `format`, as a PNG no
+    /// longer than [`crate::WHOLE_SIDE`] and no larger than
+    /// [`crate::MAX_WHOLE`].
+    ///
+    /// # Errors
+    /// As [`Self::convert`], and `Unsupported` for one that moves.
+    pub fn whole(&self, format: Format, bytes: &[u8]) -> Result<Vec<u8>, Refusal> {
+        let raw = self.ask(Purpose::Whole, format, bytes, MAX_WHOLE_ANSWER)?;
+        let png = protocol::read_whole(&raw).ok_or(Refusal::Failed)??;
+        if !crate::png_whole(&png) {
+            return Err(Refusal::Failed);
+        }
+        Ok(png)
+    }
+
+    /// One worker's answer of at most `most` bytes.
+    fn ask(
+        &self,
+        purpose: Purpose,
+        format: Format,
+        bytes: &[u8],
+        most: usize,
+    ) -> Result<Vec<u8>, Refusal> {
+        match Format::sniff(bytes) {
+            Some(found) if found == format => {}
+            Some(_) => return Err(Refusal::WrongType),
+            None => return Err(Refusal::Unsupported),
+        }
+        let request = protocol::request(purpose, format, bytes)?;
+        match &self.0 {
+            Kind::Program { program, args } => run_program(program, args, request, most),
+            #[cfg(unix)]
+            Kind::Socket(path) => run_socket(path, &request, most),
+        }
+    }
 }
 
 /// Start `program` with no environment and its working directory at the
 /// file system's root, hand it `request`, and read its answer within
 /// [`TIME`]. The child is ended and waited for on every path.
-fn run_program(program: &PathBuf, args: &[OsString], request: Vec<u8>) -> Result<Vec<u8>, Refusal> {
+fn run_program(
+    program: &PathBuf,
+    args: &[OsString],
+    request: Vec<u8>,
+    most: usize,
+) -> Result<Vec<u8>, Refusal> {
     let mut command = Command::new(program);
     command
         .args(args)
@@ -144,7 +178,7 @@ fn run_program(program: &PathBuf, args: &[OsString], request: Vec<u8>) -> Result
     command.current_dir("/");
     let mut child = command.spawn().map_err(|_| Refusal::Failed)?;
     let deadline = Instant::now() + TIME;
-    let result = exchange(&mut child, request, deadline);
+    let result = exchange(&mut child, request, deadline, most);
     if result.is_err() {
         let _ = child.kill();
     }
@@ -153,7 +187,12 @@ fn run_program(program: &PathBuf, args: &[OsString], request: Vec<u8>) -> Result
     result
 }
 
-fn exchange(child: &mut Child, request: Vec<u8>, deadline: Instant) -> Result<Vec<u8>, Refusal> {
+fn exchange(
+    child: &mut Child,
+    request: Vec<u8>,
+    deadline: Instant,
+    most: usize,
+) -> Result<Vec<u8>, Refusal> {
     let mut stdin = child.stdin.take().ok_or(Refusal::Failed)?;
     let stdout = child.stdout.take().ok_or(Refusal::Failed)?;
     // Both ends run on their own threads, so a worker that neither reads nor
@@ -166,7 +205,7 @@ fn exchange(child: &mut Child, request: Vec<u8>, deadline: Instant) -> Result<Ve
     thread::spawn(move || {
         let mut answer = Vec::new();
         let read = stdout
-            .take(u64::try_from(MAX_ANSWER).unwrap_or(u64::MAX) + 1)
+            .take(u64::try_from(most).unwrap_or(u64::MAX - 1) + 1)
             .read_to_end(&mut answer);
         let _ = sender.send(read.map(|_| answer));
     });
@@ -174,7 +213,7 @@ fn exchange(child: &mut Child, request: Vec<u8>, deadline: Instant) -> Result<Ve
         .recv_timeout(deadline.saturating_duration_since(Instant::now()))
         .map_err(|_| Refusal::Failed)?
         .map_err(|_| Refusal::Failed)?;
-    if answer.len() > MAX_ANSWER {
+    if answer.len() > most {
         return Err(Refusal::Failed);
     }
     // The answer is whole once the worker closed its output; it must also
@@ -192,7 +231,7 @@ fn exchange(child: &mut Child, request: Vec<u8>, deadline: Instant) -> Result<Ve
 /// Hand `request` to the worker behind the socket at `path` and read its
 /// answer within [`TIME`].
 #[cfg(unix)]
-fn run_socket(path: &PathBuf, request: &[u8]) -> Result<Vec<u8>, Refusal> {
+fn run_socket(path: &PathBuf, request: &[u8], most: usize) -> Result<Vec<u8>, Refusal> {
     use std::os::unix::net::UnixStream;
     let deadline = Instant::now() + TIME;
     let remaining = || {
@@ -218,7 +257,7 @@ fn run_socket(path: &PathBuf, request: &[u8]) -> Result<Vec<u8>, Refusal> {
             return Ok(answer);
         }
         answer.extend_from_slice(&buffer[..read]);
-        if answer.len() > MAX_ANSWER {
+        if answer.len() > most {
             return Err(Refusal::Failed);
         }
     }

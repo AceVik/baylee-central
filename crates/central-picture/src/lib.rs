@@ -16,10 +16,11 @@ mod protocol;
 mod sequence;
 mod worker;
 
-pub use answer::{avif_framing, digest, png_master};
+pub use answer::{avif_framing, digest, png_master, png_whole};
 pub use format::{Format, MAX_UPLOAD};
 pub use protocol::{
-    MAX_ANSWER, MAX_REQUEST, Motion, Output, Refusal, answer, read_answer, read_request, request,
+    MAX_ANSWER, MAX_REQUEST, Motion, Output, Purpose, Refusal, answer, read_answer, read_request,
+    read_whole, request, whole,
 };
 pub use sequence::{sequence_framing, sequence_tracks};
 pub use worker::{Converted, TIME, Worker};
@@ -35,5 +36,10 @@ pub const MAX_PNG: usize = 327_680;
 /// 50 frames of a photo took about 50 KB, a fractal zoom 169 KB
 /// (proposal §10).
 pub const MAX_SEQUENCE: usize = 524_288;
+/// The longest side of a picture kept whole, for somebody who judges a
+/// report on it.
+pub const WHOLE_SIDE: u32 = 2_048;
+/// The largest such PNG. What a report on a picture reserves.
+pub const MAX_WHOLE: usize = 2 << 20;
 /// Most frames of an animation, kept or stored.
 pub const MAX_FRAMES: usize = 100;

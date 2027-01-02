@@ -25,7 +25,7 @@ pub use animation::{
     Animation, Frame, MAX_CANVAS, MAX_COMPOSITED, MAX_FRAMES, MAX_PLAY_MS, MIN_DELAY_MS, SLOW_MS,
     frames,
 };
-pub use central_picture::{Format, Motion, Output, Refusal};
+pub use central_picture::{Format, Motion, Output, Purpose, Refusal};
 pub use ffmpeg::{Encoder, FFMPEG_TIME, Ffmpeg, Found};
 
 /// Longest side of any picture or frame, in pixels.
@@ -95,7 +95,33 @@ pub fn convert_uncaught(format: Format, bytes: &[u8]) -> Result<Output, Refusal>
     checked(format, bytes, None)
 }
 
-fn checked(format: Format, bytes: &[u8], ffmpeg: Option<&Ffmpeg>) -> Result<Output, Refusal> {
+/// All of the picture in `bytes`, declared as `format`, as a PNG within
+/// [`central_picture::WHOLE_SIDE`] and [`central_picture::MAX_WHOLE`]: for
+/// somebody who judges a report and must see its edges too.
+///
+/// # Errors
+/// The [`Refusal`] that names the first check the file failed;
+/// `Unsupported` for a picture that moves or is drawn from a description.
+pub fn whole(format: Format, bytes: &[u8]) -> Result<Vec<u8>, Refusal> {
+    std::panic::catch_unwind(|| {
+        declared(format, bytes)?;
+        if matches!(format, Format::Svg | Format::Avif) {
+            return Err(Refusal::Unsupported);
+        }
+        let (width, height) = header::dimensions(format, bytes)?;
+        within(width, height)?;
+        if animation::frames(format, bytes)?.is_some() {
+            return Err(Refusal::Unsupported);
+        }
+        let raster = decode::raster(format, bytes)?;
+        within(raster.width, raster.height)?;
+        encode::whole(&raster)
+    })
+    .unwrap_or(Err(Refusal::Malformed))
+}
+
+/// `bytes` are no more than `format` may have, and begin as one does.
+fn declared(format: Format, bytes: &[u8]) -> Result<(), Refusal> {
     if bytes.len() > format.max_bytes() {
         return Err(Refusal::TooLarge);
     }
@@ -104,6 +130,11 @@ fn checked(format: Format, bytes: &[u8], ffmpeg: Option<&Ffmpeg>) -> Result<Outp
         Some(_) => return Err(Refusal::WrongType),
         None => return Err(Refusal::Unsupported),
     }
+    Ok(())
+}
+
+fn checked(format: Format, bytes: &[u8], ffmpeg: Option<&Ffmpeg>) -> Result<Output, Refusal> {
+    declared(format, bytes)?;
     // An AVIF image sequence: `avif-parse` 2.1.0 refuses a file whose
     // major brand is `avis`, and no accepted package decodes AV1 sequences
     // through a safe interface (proposal §0.4). A file that only lists

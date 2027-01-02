@@ -5,7 +5,7 @@
 //! with every CRC right; the AVIF is exactly the boxes `ftyp` (brand
 //! `avif`), `meta` and `mdat`. The digest that reports and decisions key on
 //! is computed here, never taken from the worker.
-use super::{MAX_AVIF, MAX_PNG, SIDE};
+use super::{MAX_AVIF, MAX_PNG, MAX_WHOLE, SIDE, WHOLE_SIDE};
 use sha2::{Digest, Sha256};
 
 /// What identifies a stored picture to reports: the SHA-256 of its PNG
@@ -24,9 +24,19 @@ pub fn digest(png: &[u8], sequence: Option<&[u8]>) -> [u8; 32] {
 /// A PNG master as the worker must write it.
 #[must_use]
 pub fn png_master(bytes: &[u8]) -> bool {
-    if bytes.len() > MAX_PNG {
-        return false;
-    }
+    bytes.len() <= MAX_PNG && png(bytes, |wide, high| (wide, high) == (SIDE, SIDE))
+}
+
+/// A whole picture as the worker must write it: a PNG like the master, of
+/// any shape within its bounds.
+#[must_use]
+pub fn png_whole(bytes: &[u8]) -> bool {
+    let fits = |side| (1..=WHOLE_SIDE).contains(&side);
+    bytes.len() <= MAX_WHOLE && png(bytes, |wide, high| fits(wide) && fits(high))
+}
+
+/// Exactly IHDR, IDAT and IEND, of a size that `fits`.
+fn png(bytes: &[u8], fits_size: impl Fn(u32, u32) -> bool) -> bool {
     let Some(mut rest) = bytes.strip_prefix(b"\x89PNG\r\n\x1a\n") else {
         return false;
     };
@@ -41,7 +51,7 @@ pub fn png_master(bytes: &[u8]) -> bool {
         };
         // IHDR first, then IDAT, at least one, then IEND.
         let fits = match (index, kind) {
-            (0, b"IHDR") => ihdr(data),
+            (0, b"IHDR") => ihdr(data, &fits_size),
             (1.., b"IDAT") => !data.is_empty(),
             (2.., b"IEND") => {
                 ended = true;
@@ -58,13 +68,12 @@ pub fn png_master(bytes: &[u8]) -> bool {
     ended
 }
 
-/// IHDR of the master: 256 × 256, 8 bits, RGB (2) or RGBA (6), compression
-/// and filter 0, not interlaced.
-fn ihdr(data: &[u8]) -> bool {
-    let side = SIDE.to_be_bytes();
+/// IHDR as the worker writes it: a size that fits, 8 bits, RGB (2) or RGBA
+/// (6), compression and filter 0, not interlaced.
+fn ihdr(data: &[u8], fits_size: impl Fn(u32, u32) -> bool) -> bool {
+    let side = |at: usize| u32::from_be_bytes([data[at], data[at + 1], data[at + 2], data[at + 3]]);
     data.len() == 13
-        && data[..4] == side
-        && data[4..8] == side
+        && fits_size(side(0), side(4))
         && data[8] == 8
         && matches!(data[9], 2 | 6)
         && data[10..13] == [0, 0, 0]
@@ -450,6 +459,28 @@ pub(crate) mod tests {
             assert!(!png_master(&bad), "bit at {at}");
         }
         assert!(!png_master(&vec![0; MAX_PNG + 1]));
+    }
+
+    #[test]
+    fn a_whole_picture_has_any_shape_within_its_bounds() {
+        let of = |wide: u32, high: u32| {
+            let mut head = header(256, 8, 6, 0);
+            head[..4].copy_from_slice(&wide.to_be_bytes());
+            head[4..8].copy_from_slice(&high.to_be_bytes());
+            png(&[
+                raw_chunk(b"IHDR", &head),
+                raw_chunk(b"IDAT", b"x"),
+                raw_chunk(b"IEND", b""),
+            ])
+        };
+        for (wide, high) in [(1, 1), (2_048, 2_048), (2_048, 9), (256, 256)] {
+            assert!(png_whole(&of(wide, high)), "{wide} {high}");
+        }
+        for (wide, high) in [(0, 9), (9, 0), (2_049, 9), (9, 2_049), (u32::MAX, 1)] {
+            assert!(!png_whole(&of(wide, high)), "{wide} {high}");
+        }
+        assert!(!png_master(&of(256, 255)));
+        assert!(!png_whole(&vec![0; MAX_WHOLE + 1]));
     }
 
     fn boxed(kind: &[u8], data: &[u8]) -> Vec<u8> {
